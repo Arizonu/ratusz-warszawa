@@ -1,5 +1,9 @@
 # Ratusz, którego nie ma
 
+[![Ratusz, którego nie ma: model 3D Rynku Starego Miasta w Warszawie i gra](grafika/baner.png)](https://ratusz-warszawa.surge.sh)
+
+**[Otwórz aplikację](https://ratusz-warszawa.surge.sh)** · [Zobacz prezentację](https://ratusz-warszawa.surge.sh/prezentacja.html)
+
 Interaktywny model 3D dawnego ratusza na Rynku Starego Miasta w Warszawie: 16 epok, od ok. 1300 r. do dziś. Projekt zespołowy na zajęcia „Dziedzictwo kulturowe i narzędzia cyfrowe”.
 
 ## Co jest w repozytorium
