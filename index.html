@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1218">
+<title>Ratusz w kieszeni · Stara Warszawa</title>
+<meta name="claude:search" content="Ratusz w kieszeni. Wersja na telefon modelu 3D dawnego Ratusza Starej Warszawy: oś czasu 16 epok, duch ratusza na dzisiejszym Rynku, cztery wydarzenia i źródła.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{
+  --c-src:#77b8a4;--c-prob:#ddb057;--c-hip:#ae95dc;
+  --ok:#77b8a4;--bad:#e2715f;--on-copper:#1d1816;
+  --paper:#fff3dc;--copper:#f29b70;--ink:#0b1218;--panel:#101a22f0;--line:#eee1c633;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--ink);color:var(--paper);overflow:hidden;
+  font:400 16px/1.45 'Alegreya Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+.sc{font-family:'Alegreya SC',Georgia,serif;letter-spacing:.02em}
+
+/* model na całym ekranie */
+#model{position:fixed;left:0;top:0;width:100%;height:100%;border:0;display:block}
+#msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2em;color:#eee1c6aa;pointer-events:none}
+
+/* górny pasek */
+#top{position:fixed;left:0;right:0;top:0;padding:calc(12px + var(--safe-t)) 16px 26px;display:flex;align-items:flex-start;justify-content:space-between;
+  background:linear-gradient(#0b1218e6,#0b121800);pointer-events:none}
+#brand{display:flex;gap:.55em;align-items:center;font-size:15px;line-height:1.1}
+#brand svg{width:1.6em;height:2em;color:var(--copper)}
+#brand small{display:block;font:700 10px 'Alegreya Sans';letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+#year{font:500 40px/1 'Alegreya SC',Georgia,serif;text-shadow:0 2px 12px #000a}
+
+/* dolny panel */
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:6px 0 calc(10px + var(--safe-b));
+  transition:transform .35s ease;box-shadow:0 -10px 30px #0006}
+#sheet.low{transform:translateY(calc(100% - 64px - var(--safe-b)))}
+#handle{display:block;width:100%;padding:6px 0 4px}
+#handle::before{content:"";display:block;margin:auto;width:42px;height:4px;border-radius:2px;background:#eee1c655}
+#tabs{display:flex;gap:3px;padding:0 10px 8px}
+#tabs button{flex:1;min-height:44px;padding:8px 2px;border-radius:10px;font-weight:700;font-size:12.5px;color:#eee1c6b0;white-space:nowrap}
+#tabs button[aria-selected=true]{background:var(--copper);color:var(--on-copper)}
+.pane{padding:0 16px}
+.pane[hidden]{display:none}
+
+/* oś czasu */
+#strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 16px 10px;margin:0 -16px;scrollbar-width:none}
+#strip::-webkit-scrollbar{display:none}
+#strip button{scroll-snap-align:center;flex:none;min-width:64px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;text-align:center;line-height:1.1}
+#strip button b{display:block;font:500 18px 'Alegreya SC',Georgia,serif}
+#strip button small{font-size:11px;opacity:.7}
+#strip button[aria-pressed=true]{border-color:var(--copper);background:#f29b7022;color:var(--copper)}
+h2{font:700 20px/1.15 'Alegreya SC',Georgia,serif;margin:2px 0 6px}
+.text{font-size:15.5px;color:#fff3dcdd;max-height:28vh;overflow:auto}
+.cert{display:flex;gap:.5em;align-items:baseline;font-size:13px;margin-top:8px;color:#eee1c6c0}
+.cert::before{content:"";flex:none;width:.7em;height:.7em;border-radius:50%;background:var(--dot,var(--c-src));transform:translateY(.05em)}
+.src{font-size:12.5px;color:#eee1c690;margin-top:4px}
+.nav{display:flex;gap:8px;margin-top:10px}
+.nav button,.btns button{flex:1;padding:11px 8px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-size:15px}
+.nav button:active,.btns button:active{background:#ffffff14}
+
+/* duch */
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btns button[aria-pressed=true]{background:var(--copper);border-color:var(--copper);color:#1d1816}
+
+/* wydarzenia */
+#cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 16px 8px;margin:0 -16px;scrollbar-width:none}
+#cards::-webkit-scrollbar{display:none}
+.card{scroll-snap-align:center;flex:none;width:82%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#ffffff08}
+.card[aria-pressed=true]{border-color:var(--copper);background:#f29b7016}
+.card .when{color:var(--copper);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.card h3{font:700 19px/1.15 'Alegreya SC',Georgia,serif;margin:2px 0 4px}
+.card p{font-size:14.5px;color:#fff3dcd0}
+
+/* skąd wiemy */
+#about{max-height:52vh;overflow:auto;font-size:14.5px}
+#about h3{font:700 16px 'Alegreya SC',Georgia,serif;color:var(--copper);margin:12px 0 4px}
+#about li{margin:0 0 4px 1.1em}
+.key{display:grid;gap:6px;margin-top:4px}
+.key span{display:flex;gap:.55em;align-items:baseline}
+.key span::before{content:"";flex:none;width:.75em;height:.75em;border-radius:50%;background:var(--dot)}
+
+/* ekran startowy */
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 22px calc(28px + var(--safe-b));
+  background:linear-gradient(#0b121800 0%,#0b1218cc 45%,#0b1218 75%);transition:opacity .5s}
+#intro.gone{opacity:0;pointer-events:none}
+#intro .kick{color:var(--copper);font-weight:700;font-size:13px;letter-spacing:.16em;text-transform:uppercase}
+#intro h1{font:700 38px/1.02 'Alegreya SC',Georgia,serif;margin:8px 0 12px}
+#intro p{font-size:18px;color:#fff3dcdd;max-width:30ch}
+#go{margin-top:22px;padding:15px;border-radius:14px;background:var(--copper);color:#1d1816;font-weight:700;font-size:18px}
+#intro small{margin-top:12px;color:#eee1c690;font-size:13px}
+
+/* gra (zakładka i tryb pełnoekranowy) */
+.g-ico{width:20px;height:20px;flex:none;display:inline-block}
+.g-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.g-best{font-size:12.5px;color:var(--copper);font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.g-lead{font-size:14.5px;color:#fff3dcdd;margin:2px 0 10px}
+.g-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:12px 14px;
+  border-radius:12px;background:var(--copper);color:var(--on-copper);font-weight:700;font-size:16px}
+.g-primary:active{filter:brightness(.94)}
+.g-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.g-mode{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:60px;padding:8px 4px;
+  border:1px solid var(--line);border-radius:12px;background:#ffffff08;font-size:12px;font-weight:700;line-height:1.15;text-align:center}
+.g-mode .g-ico{width:22px;height:22px;color:var(--copper)}
+.g-mode:active{background:#ffffff14}
+.g-mini-key{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:#eee1c6b8}
+.g-mini-key span{display:inline-flex;align-items:center;gap:5px}
+.g-mini-key span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dot)}
+
+#gameModal{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--ink);
+  padding:calc(8px + var(--safe-t)) 14px calc(12px + var(--safe-b));overflow:hidden}
+#gameModal[hidden]{display:none}
+#gTop{display:flex;align-items:center;gap:8px;min-height:46px;flex:none;margin-bottom:6px}
+#gMeta{flex:1;min-width:0}
+#gKick{color:var(--copper);font:700 11.5px/1.1 'Alegreya Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+#gTitle{font:700 19px/1.15 'Alegreya SC',Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gScorePill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);
+  background:#ffffff08;font:700 13.5px/1 'Alegreya Sans',system-ui,sans-serif;color:var(--paper);white-space:nowrap}
+#gScorePill .g-ico{width:15px;height:15px;color:var(--copper)}
+#gClose{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);
+  background:#ffffff08;color:var(--paper)}
+#gClose:active{background:#ffffff18}
+#gClose .g-ico{width:22px;height:22px}
+
+#gBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#gProg{display:flex;gap:4px;flex:none;height:4px;margin-bottom:2px}
+#gProg i{flex:1;border-radius:99px;background:#eee1c622}
+#gProg i.on{background:var(--copper)}
+#gProg i.done{background:var(--ok)}
+
+/* runda 1: epoka */
+.q-stage{flex:1;min-height:0;position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#101a22}
+.q-stage img{width:100%;height:100%;object-fit:cover;display:block}
+.q-badge{position:absolute;left:10px;top:10px;padding:4px 9px;border-radius:99px;background:#0b1218d9;
+  border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--paper);backdrop-filter:blur(6px)}
+.q-prompt{flex:none;font:700 16px/1.2 'Alegreya SC',Georgia,serif;color:var(--paper);text-align:center}
+.q-opts{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q-opt{min-height:50px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#101a22;
+  font:700 20px/1 'Alegreya SC',Georgia,serif;color:var(--paper)}
+.q-opt:active:not(:disabled){background:#ffffff18}
+.q-opt.ok{background:#77b8a433;border-color:var(--ok);color:#fff}
+.q-opt.bad{background:#e2715f33;border-color:var(--bad);color:#fff}
+.q-opt:disabled{cursor:default}
+
+/* karta odpowiedzi / podsumowania rundy */
+.g-fb{flex:none;border-radius:14px;border:1px solid var(--line);background:#101a22f5;padding:11px 13px;display:flex;flex-direction:column;gap:5px}
+.g-fb.ok{border-color:#77b8a488}
+.g-fb.bad{border-color:#e2715f88}
+.g-fb-head{display:flex;align-items:center;gap:7px;font:700 16px/1.15 'Alegreya SC',Georgia,serif}
+.g-fb.ok .g-fb-head{color:var(--ok)}
+.g-fb.bad .g-fb-head{color:var(--bad)}
+.g-fb-head .g-ico{width:20px;height:20px}
+.g-fb-desc{font-size:14px;line-height:1.35;color:#fff3dce8}
+.g-cert{display:flex;gap:.5em;align-items:baseline;font-size:12px;line-height:1.25;color:#eee1c6cc}
+.g-cert::before{content:"";flex:none;width:.65em;height:.65em;border-radius:50%;background:var(--dot,var(--c-src));transform:translateY(.05em)}
+.g-cert.hip{--dot:var(--c-hip)}
+.g-cert.prob{--dot:var(--c-prob)}
+.g-actions{display:flex;gap:8px;flex:none;margin-top:2px}
+.g-btn{flex:1;min-height:46px;padding:10px 10px;border-radius:12px;border:1px solid var(--line);background:#ffffff0a;
+  font:700 15px/1.1 'Alegreya Sans',system-ui,sans-serif;color:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.g-btn:active{background:#ffffff18}
+.g-btn.primary{background:var(--copper);border-color:var(--copper);color:var(--on-copper)}
+.g-btn .g-ico{width:18px;height:18px}
+
+/* runda 2: oś czasu */
+.tl-hint{flex:none;font-size:13.5px;color:#eee1c6cc;text-align:center}
+.tl-list{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;justify-content:center}
+.tl-item{flex:1;min-height:58px;max-height:92px;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 5px;
+  border-radius:12px;border:1px solid var(--line);background:#101a22;transition:border-color .15s,background .15s}
+.tl-item.moved{border-color:var(--copper);background:#f29b7016}
+.tl-num{width:20px;text-align:center;flex:none;font:700 15px/1 'Alegreya SC',Georgia,serif;color:var(--copper)}
+.tl-thumb{width:clamp(46px,6.8vh,62px);height:clamp(46px,6.8vh,62px);border-radius:8px;object-fit:cover;flex:none;background:#0b1218}
+.tl-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.tl-title{font:700 14px/1.12 'Alegreya SC',Georgia,serif;color:var(--paper);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tl-sub{font-size:11.5px;color:#eee1c6aa;line-height:1.2;margin-top:2px}
+.tl-arrows{display:flex;gap:4px;flex:none}
+.tl-arr{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:#ffffff08;color:var(--paper)}
+.tl-arr:disabled{opacity:.28}
+.tl-arr:active:not(:disabled){background:var(--copper);color:var(--on-copper);border-color:var(--copper)}
+.tl-arr .g-ico{width:18px;height:18px}
+.tl-arr.up .g-ico{transform:rotate(90deg)}
+.tl-arr.dn .g-ico{transform:rotate(90deg)}
+.tl-res-item{flex:1;min-height:56px;max-height:88px;display:flex;align-items:center;gap:8px;padding:5px 8px 5px 5px;
+  border-radius:12px;border:1px solid var(--line);background:#101a22;text-align:left;width:100%}
+.tl-res-item.ok{border-color:#77b8a499;background:#77b8a41a}
+.tl-res-item.bad{border-color:#e2715f99;background:#e2715f14}
+.tl-res-item .tl-info{gap:1px}
+.tl-res-yr{font:700 13px/1 'Alegreya SC',Georgia,serif;color:var(--copper)}
+.tl-res-src{font-size:11px;color:#eee1c6b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-res-src::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c-src);margin-right:4px;vertical-align:middle}
+.tl-mark{flex:none;width:22px;height:22px}
+.tl-res-item.ok .tl-mark{color:var(--ok)}
+.tl-res-item.bad .tl-mark{color:var(--bad)}
+
+/* runda 3: pożar 1749 */
+.f-hud{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;
+  border-radius:12px;border:1px solid var(--line);background:#101a22}
+.f-stat{display:inline-flex;align-items:center;gap:6px;font:700 15px/1 'Alegreya Sans',system-ui,sans-serif}
+.f-stat .g-ico{width:19px;height:19px;color:var(--copper)}
+.f-stat.urgent{color:var(--bad)}
+.f-stat.urgent .g-ico{color:var(--bad)}
+.f-bar{flex:1;height:6px;border-radius:99px;background:#eee1c622;overflow:hidden;max-width:120px}
+.f-bar i{display:block;height:100%;background:var(--copper);transition:width .25s linear}
+.f-stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+.f-frame{position:relative;flex:none;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1218;touch-action:manipulation}
+.f-frame img{width:100%;height:100%;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none}
+.f-flame{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle,#ffdf7e 0%,#ff7834e8 48%,#c92d1440 76%,transparent 100%);
+  color:#fff6dc;border:2px solid #ffe4a3cc;box-shadow:0 0 22px #ff6e24aa;animation:flicker .55s ease-in-out infinite alternate;touch-action:manipulation}
+.f-flame .g-ico{width:28px;height:28px;filter:drop-shadow(0 1px 4px #8a1600)}
+.f-flame:active{transform:scale(.88)}
+.f-splash{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;pointer-events:none;
+  border:3px solid #77b8a4;background:radial-gradient(circle,#77b8a466 0%,transparent 70%);animation:splash .45s ease-out forwards}
+@keyframes flicker{from{transform:scale(.95) rotate(-3deg)}to{transform:scale(1.07) rotate(3deg)}}
+@keyframes splash{from{transform:scale(.5);opacity:1}to{transform:scale(1.7);opacity:0}}
+
+/* ekran podsumowania gry */
+.g-end{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;padding:6px 4px}
+.g-trophy{width:62px;height:62px;margin:0 auto;color:var(--copper)}
+.g-end-score{font:700 44px/1 'Alegreya SC',Georgia,serif;color:var(--paper)}
+.g-end-score small{font-size:24px;color:#eee1c6aa}
+.g-end-msg{font-size:16px;color:#fff3dce8;max-width:28ch;margin:0 auto}
+.g-break{display:grid;gap:7px;text-align:left}
+.g-break-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;
+  border-radius:12px;border:1px solid var(--line);background:#101a22;font-size:14.5px}
+.g-break-row span{display:inline-flex;align-items:center;gap:8px}
+.g-break-row .g-ico{width:20px;height:20px;color:var(--copper)}
+.g-break-row b{font:700 18px/1 'Alegreya SC',Georgia,serif;color:var(--ok)}
+
+/* tryb podglądu 3D w trakcie pytania */
+#gPeekBar{position:fixed;left:14px;right:14px;bottom:calc(16px + var(--safe-b));z-index:45;display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--copper);box-shadow:0 8px 28px #000a;backdrop-filter:blur(10px)}
+#gPeekBar[hidden]{display:none}
+#gPeekText{flex:1;font-size:13.5px;line-height:1.25}
+#gPeekText b{display:block;font:700 15px/1.15 'Alegreya SC',Georgia,serif;color:var(--copper)}
+#gPeekBack{flex:none;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--copper);color:var(--on-copper);font-weight:700;font-size:14px}
+
+@media (prefers-reduced-motion:reduce){
+  #sheet,#intro,.tl-item,.f-bar i{transition:none}
+  .f-flame,.f-splash{animation:none}
+}
+@media (min-width:700px){
+  #sheet{left:50%;right:auto;width:460px;transform:translateX(-50%)}
+  #sheet.low{transform:translate(-50%,calc(100% - 64px))}
+  #gameModal{left:50%;right:auto;width:460px;transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  #gPeekBar{left:50%;right:auto;width:432px;transform:translateX(-50%)}
+}
+</style>
+</head>
+<body>
+<iframe id="model" src="model.html" sandbox="allow-scripts" title="Model 3D Rynku Starego Miasta"></iframe>
+<div id="msg" hidden></div>
+
+<header id="top">
+  <div id="brand" class="sc">
+    <svg viewBox="0 0 32 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 2v5M12 7h8l2 6H10zM10 13h12v25H10zM4 22h6v16H4zM22 22h6v16h-6zM14 38v-6a2 2 0 0 1 4 0v6M15 19h2v3h-2z"/></svg>
+    <span>Stara Warszawa<small>Ratusz w kieszeni</small></span>
+  </div>
+  <div id="year" aria-live="polite">1580</div>
+</header>
+
+<section id="sheet" class="low" aria-label="Panel sterowania">
+  <button id="handle" aria-label="Zwiń lub rozwiń panel"></button>
+  <div id="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="pTime">Oś czasu</button>
+    <button role="tab" aria-selected="false" data-p="pGhost">Duch</button>
+    <button role="tab" aria-selected="false" data-p="pEvents">Wydarzenia</button>
+    <button role="tab" aria-selected="false" data-p="pAbout">Źródła</button>
+    <button role="tab" aria-selected="false" data-p="pGame">Gra</button>
+  </div>
+
+  <div class="pane" id="pTime" role="tabpanel">
+    <div id="strip"></div>
+    <h2 id="tTitle"></h2>
+    <div class="text" id="tText"></div>
+    <div class="cert" id="tHip" style="--dot:var(--c-hip)"></div>
+    <div class="src" id="tSrc"></div>
+    <div class="nav"><button id="prev">← Wcześniej</button><button id="next">Później →</button></div>
+  </div>
+
+  <div class="pane" id="pGhost" role="tabpanel" hidden>
+    <h2>Duch ratusza</h2>
+    <div class="text">Tak wyglądałby ratusz na dzisiejszym placu. Świecące linie na bruku pokazują obrys budynku (ok. 13 × 15 m), kramów Tylmana (34,4 × 54,8 m) i fundament wieży znaleziony w 1999 r. pod Syrenką.</div>
+    <div class="btns">
+      <button data-g="above" aria-pressed="false">Z góry</button>
+      <button data-g="street" aria-pressed="false">Przy Syrence</button>
+      <button data-g="1429" aria-pressed="false">Ratusz 1429</button>
+      <button data-g="1781" aria-pressed="false">Ratusz 1781</button>
+    </div>
+    <div class="cert">Obrysy: Żaryn 1953, Pela 2001</div>
+    <div class="cert" style="--dot:var(--c-hip)">Kształt przezroczystej bryły to rekonstrukcja (hipoteza)</div>
+  </div>
+
+  <div class="pane" id="pEvents" role="tabpanel" hidden>
+    <div id="cards"></div>
+    <div class="src">Przesuń w bok, dotknij karty, by przenieść się na miejsce.</div>
+  </div>
+
+  <div class="pane" id="pAbout" role="tabpanel" hidden>
+    <div id="about">
+      <h3>Skąd to wiemy?</h3>
+      <div class="key">
+        <span style="--dot:var(--c-src)">Zielony: źródło (dokument, ryc. lub wykop)</span>
+        <span style="--dot:var(--c-prob)">Żółty: prawdopodobne (wniosek z przesłanek)</span>
+        <span style="--dot:var(--c-hip)">Fioletowy: hipoteza (nasza rekonstrukcja)</span>
+      </div>
+      <h3>Najważniejsze źródła</h3>
+      <ul>
+        <li>S. Żaryn, „Ratusz staromiejski”, <i>Ochrona Zabytków</i> 6 (1953), s. 107–114.</li>
+        <li>Pela, „Badania archeologiczne na Rynku…”, <i>Almanach Muzealny</i> 3 (2001), s. 27–44.</li>
+        <li>K. Zwierz, „Zapomnienie i uznanie…”, <i>Almanach Muzealny</i> 8 (2014), s. 117–150.</li>
+        <li>J. S. Bystroń, <i>Warszawa</i>, PIW 1977; A. Ciborowski, <i>Warszawa</i> (1969).</li>
+        <li>Wikipedia PL i EN, hasła o ratuszu i Rynku (rok DO SPRAWDZENIA).</li>
+      </ul>
+      <h3>Czego nie wiemy</h3>
+      <ul>
+        <li>Układ wnętrz poza piwnicą, kształty hełmów wieży, stroje i liczba ludzi: hipoteza.</li>
+        <li>Autor przebudowy z 1781 r.: Zug czy Merlini (DO SPRAWDZENIA).</li>
+        <li>Scena walk na Rynku w sierpniu 1944 r.: umowna (DO SPRAWDZENIA).</li>
+      </ul>
+      <p class="src" style="margin:10px 0 4px">Dziedzictwo kulturowe i narzędzia cyfrowe · model: three.js r128</p>
+    </div>
+  </div>
+
+  <div class="pane" id="pGame" role="tabpanel" hidden>
+    <div class="g-menu-head">
+      <h2>Zagraj w historię Rynku</h2>
+      <span class="g-best" id="gBest" hidden></span>
+    </div>
+    <p class="g-lead">3 krótkie etapy (2–3 min): rozpoznaj epokę, ułóż oś czasu i ugaś pożar z 1749 r. Fakty pochodzą wyłącznie ze źródeł.</p>
+    <button class="g-primary" id="gStartAll">
+      <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l18 11-18 11z"/></svg>
+      Rozpocznij grę
+    </button>
+    <div class="g-modes">
+      <button class="g-mode" data-mode="epoch">
+        <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 8v8l5 3"/><path d="M16 4v2M28 16h-2M16 28v-2M4 16h2"/></svg>
+        1. Która<br>epoka?
+      </button>
+      <button class="g-mode" data-mode="timeline">
+        <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h16M8 28h16M10 4c0 7 12 7 12 12s-12 5-12 12M22 4c0 7-12 7-12 12s12 5 12 12"/><path d="M13 25h6"/></svg>
+        2. Oś<br>czasu
+      </button>
+      <button class="g-mode" data-mode="fire">
+        <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 4-8 0 3 1 5 3 5 0-4-2-7 0-12z"/></svg>
+        3. Pożar<br>1749
+      </button>
+    </div>
+    <div class="g-mini-key">
+      <span style="--dot:var(--c-src)">źródło</span>
+      <span style="--dot:var(--c-prob)">prawdopodobne</span>
+      <span style="--dot:var(--c-hip)">hipoteza</span>
+    </div>
+  </div>
+</section>
+
+<div id="gameModal" hidden role="dialog" aria-modal="true" aria-label="Gra edukacyjna Ratusz w kieszeni">
+  <div id="gTop">
+    <div id="gMeta">
+      <div id="gKick">Ratusz w kieszeni · Gra</div>
+      <div id="gTitle">Która to epoka?</div>
+    </div>
+    <div id="gScorePill" aria-live="polite">
+      <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l3.9 8 8.6 1.2-6.2 6 1.5 8.6L16 22.7l-7.8 4.1 1.5-8.6-6.2-6 8.6-1.2z"/></svg>
+      <span id="gScoreVal">0</span>
+    </div>
+    <button id="gClose" aria-label="Zamknij grę">
+      <svg class="g-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l16 16M24 8L8 24"/></svg>
+    </button>
+  </div>
+  <div id="gProg" aria-hidden="true"></div>
+  <div id="gBody"></div>
+</div>
+
+<div id="gPeekBar" hidden>
+  <div id="gPeekText"><b id="gPeekTitle"></b>Obracaj model 3D palcem</div>
+  <button id="gPeekBack">Wróć do gry</button>
+</div>
+
+<section id="intro">
+  <div class="kick">Rynek Starego Miasta</div>
+  <h1>Ratusz,<br>którego nie ma</h1>
+  <p>Stoisz na Rynku. Tu, na środku placu, przez prawie 400 lat stał ratusz. Rozebrano go w 1817 roku.</p>
+  <button id="go">Zobacz</button>
+  <small>Obracaj model palcem, przybliżaj dwoma palcami.</small>
+</section>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const model=$('#model');
+const shot=(epoch,cam,tgt,o={})=>({epoch,cam,tgt,...o});
+const HOME=[[49,32,45],[1,18,-3]];
+const SRC={Z:'Żaryn 1953',P:'Pela 2001',W:'Zwierz 2014',B:'Bystroń 1977',C:'Ciborowski 1969',K:'Wikipedia',U:'UNESCO'};
+
+// Opisy epok: skróty kart epok modelu (tam pełne źródła). hip = co w obrazie jest hipotezą.
+const EP=[
+ {y:1300,lab:'ok. 1300',t:'Lokacja miasta i Rynku',x:'Rynek wytyczono przy lokacji miasta, według Żaryna niedługo po 1300 r., jako plac ok. 90 × 73 m. Ratusza jeszcze nie ma. Pod Rynkiem archeolodzy znaleźli warstwy odpadów targowych z XIV–XV w.',hip:'Drewniane domy i kramy, ich wygląd i rozmieszczenie',s:'ZPK'},
+ {y:1429,lab:'1429',t:'Pierwsza wzmianka',x:'13 listopada 1429 r. księgi ławnicze notują interesantów, którzy przyszli „do panów rajców na ratusz”. Budynek miał ok. 13 × 15 m. W piwnicy działał szynk piwa wareckiego.',hip:'Schodkowy szczyt i zwieńczenie wieży',s:'ZB'},
+ {y:1580,lab:'1580',t:'Zegar i nowa wieża',x:'W 1545 r. mistrz Paweł z Przemyśla zawiesił na wieży zegar z trzema żelaznymi „lancknechtami”. W 1580 r. miasto zamówiło u Antoniego de Ralii budowę wieży z więzieniem w podziemiu.',hip:'Spiczasty dach wieży',s:'Z'},
+ {y:1607,lab:'1607',t:'Wielki pożar',x:'Pożar wybuchł między kramami i strawił 22 kamienice rynkowe. Odbudowano je w stylu późnego renesansu, z attykami. Nie wiadomo, jak bardzo ucierpiał ratusz.',hip:'Zakres zniszczeń ratusza, kolory elewacji',s:'ZW'},
+ {y:1621,lab:'1621',t:'Hełm z gankiem',x:'W latach 1620–1621 przebudowano ratusz i wieżę: tynk, cztery smocze głowy, miedziane rynny i baniasty hełm z gankiem, widoczny na widokach Warszawy do 1662 r.',hip:'Dokładny profil hełmu',s:'Z'},
+ {y:1701,lab:'1701',t:'Kramy Tylmana',x:'Wokół ratusza stanął budynek kramów według projektu Tylmana z Gameren: 36 sklepów i cztery wejścia. Pomiar z 1743 r. daje 34,4 × 54,8 m.',hip:'Rozmieszczenie straganów i ludzi',s:'ZW'},
+ {y:1749,lab:'1749',t:'Pożar ratusza',x:'Piorun podpalił wieżę. Spłonęły zegar, dzwony, dach i piętro. Ratusz ocalili podkomorzy Kazimierz Poniatowski i gwardia koronna.',hip:'Płomienie, dym, liczba gwardzistów',s:'Z'},
+ {y:1764,lab:'1764',t:'Ratusz barokowy',x:'Po pożarze odbudowano piętro i wieżę. Tę postać znamy z rysunku Walla, który przedstawia hołd miast dla Stanisława Augusta w 1764 r.',hip:'Proporcje dachu, rozstawienie dekoracji hołdu',s:'ZP'},
+ {y:1781,lab:'1781',t:'Przebudowa klasycystyczna',x:'Elewacje dostały ryzality z tympanonami, pilastry i boniowane naroża. Nad bryłą góruje drewniana wieża z gałką. Autor sporny: Zug czy Merlini (DO SPRAWDZENIA).',hip:'Kształt drewnianej wieży',s:'ZK'},
+ {y:1789,lab:'1789',t:'Czarna procesja',x:'2 grudnia 1789 r. 289 przedstawicieli miast w czarnych strojach przejechało karetami z ratusza na Zamek. Prowadził ich prezydent Warszawy Jan Dekert.',hip:'Liczba karet i postaci w modelu',s:'W'},
+ {y:1794,lab:'1794',t:'Insurekcja',x:'W kwietniu 1794 r. wybrano tu komendanta miasta. W maju przed ratuszem powieszono przywódców Targowicy (9 maja lub noc z 9 na 10 maja, DO SPRAWDZENIA).',hip:'Ustawienie tłumu i szubienic',s:'WN'},
+ {y:1817,lab:'1817',t:'Rozbiórka',x:'Magistrat przeniesiono na plac Teatralny. 27 lipca 1817 r. ekipa Michała Różyckiego zaczęła rozbierać ratusz razem z wagą i kramami.',hip:'Chmura pyłu',s:'ZPW'},
+ {y:1855,lab:'1855',t:'Syrenka',x:'Pośrodku placu stanął wodotrysk z Syrenką Konstantego Hegla, zasilany wodociągiem Marconiego. Wokół działało codzienne targowisko, do lat 1911–1912.',hip:'Kształt basenu fontanny',s:'WPK'},
+ {y:1944,lab:'1944',t:'Zniszczenie',x:'Rynek ucierpiał od bomb we wrześniu 1939 r. Po stłumieniu Powstania Warszawskiego Niemcy systematycznie wysadzali Stare Miasto.',hip:'Wygląd ruin; scena walk przy barykadzie (DO SPRAWDZENIA)',s:'CK'},
+ {y:1953,lab:'1953',t:'Odbudowa',x:'Kamienice odbudowano w latach 1948–1953 tak, by wyglądały jak w XVII–XVIII w. Rynek był placem budowy. Ratusza nie zrekonstruowano.',hip:'Rozmieszczenie materiałów budowlanych',s:'PK'},
+ {y:2026,lab:'dziś',t:'Rynek dzisiaj',x:'Od 1980 r. Historyczne Centrum Warszawy jest na liście UNESCO. Syrenka wróciła na środek Rynku w 1999 r. W wykopie pod nią znaleziono ślad fundamentu wieży ratuszowej.',hip:'Ogródki, dorożki i przechodnie',s:'UPW'}
+];
+const EVENTS=[
+ {when:'1749',t:'Gdy płonęła wieża',x:'Piorun podpalił wieżę. Spłonęły zegar, dzwony, dach i piętro. Kupcy ratowali towary z kramów.',s:'Żaryn 1953 (za „Kurierem Polskim”)',v:shot(1749,[24,23,-30],[0,11,-6])},
+ {when:'2 XII 1789',t:'Czarna procesja',x:'289 przedstawicieli miast w czerni ruszyło karetami na Zamek, za Janem Dekertem.',s:'Zwierz 2014, przyp. 21',v:shot(1789,[42,3.8,21],[36,1.4,13])},
+ {when:'27 VII 1817',t:'Rozbiórka',x:'Ekipa Michała Różyckiego rozebrała ratusz razem z wagą i kramami. Plac opustoszał.',s:'Żaryn 1953; Pela 2001',v:shot(1817,[52,46,54],[0,14,0])},
+ {when:'1944',t:'Stare Miasto w gruzach',x:'Po Powstaniu Niemcy wysadzili Stare Miasto. Scena walk przy barykadzie jest umowna (DO SPRAWDZENIA).',s:'Ciborowski 1969',v:shot(1944,[-41,6.5,37],[-27,1.5,15])}
+];
+const GHOST={above:shot(2026,[18,85,-35],[0,2,0]),street:shot(2026,[6.6,1.65,7.8],[0,10.5,-4.5],{street:true})};
+
+let ready=false,pending=null,cur=2,street=false,ghostYear=1781,ghostView='above';
+function send(cmd){
+  pending={ui:false,labels:false,interactive:true,orbit:false,...cmd};
+  if(ready)model.contentWindow.postMessage({ratusz:true,...pending},'*');
+}
+function setYear(y){$('#year').textContent=y===2026?'Dziś':y;}
+
+// Oś czasu
+const chips=EP.map((e,i)=>{
+  const b=document.createElement('button');
+  b.innerHTML='<b>'+e.lab+'</b><small>'+e.t.split(' ')[0]+'</small>';
+  b.onclick=()=>pickEpoch(i);
+  $('#strip').appendChild(b);return b;
+});
+function pickEpoch(i,camera){
+  cur=i;const e=EP[i];
+  chips.forEach((c,k)=>c.setAttribute('aria-pressed',String(k===i)));
+  chips[i].scrollIntoView({inline:'center',block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  $('#tTitle').textContent=e.lab+' · '+e.t;
+  $('#tText').textContent=e.x;
+  $('#tHip').textContent='Hipoteza: '+e.hip;
+  $('#tSrc').textContent='Źródła: '+[...e.s].map(k=>k==='N'?'Norblin 1794':SRC[k]).join(' · ');
+  $('#prev').disabled=i===0;$('#next').disabled=i===EP.length-1;
+  setYear(e.y);
+  const cmd={epoch:e.y,ghost:false};
+  if(camera||street){Object.assign(cmd,{cam:HOME[0],tgt:HOME[1],duration:2.4});street=false;}
+  send(cmd);
+}
+$('#prev').onclick=()=>cur>0&&pickEpoch(cur-1);
+$('#next').onclick=()=>cur<EP.length-1&&pickEpoch(cur+1);
+
+// Duch
+const gBtns=[...document.querySelectorAll('#pGhost [data-g]')];
+function showGhost(view,year){
+  if(view)ghostView=view;if(year)ghostYear=year;
+  gBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===ghostView||b.dataset.g===String(ghostYear))));
+  setYear(2026);
+  street=ghostView==='street';
+  const cmd={epoch:2026,ghost:ghostYear,instant:true};
+  if(view)Object.assign(cmd,GHOST[ghostView],{ghost:ghostYear,duration:4});
+  send(cmd);
+}
+gBtns.forEach(b=>b.onclick=()=>/^\d+$/.test(b.dataset.g)?showGhost(null,+b.dataset.g):showGhost(b.dataset.g));
+
+// Wydarzenia
+const cards=EVENTS.map((e,i)=>{
+  const b=document.createElement('button');b.className='card';
+  b.innerHTML='<div class="when">'+e.when+'</div><h3>'+e.t+'</h3><p>'+e.x+'</p><div class="src">Źródło: '+e.s+'</div>';
+  b.onclick=()=>{
+    cards.forEach((c,k)=>c.setAttribute('aria-pressed',String(k===i)));
+    street=false;setYear(e.v.epoch);
+    cur=EP.findIndex(p=>p.y===e.v.epoch);
+    send({...e.v,ghost:false,duration:3});
+  };
+  $('#cards').appendChild(b);return b;
+});
+
+// Zakładki i panel
+const tabs=[...document.querySelectorAll('#tabs button')];
+function openTab(t){
+  tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',String(on));$('#'+b.dataset.p).hidden=!on;});
+  $('#sheet').classList.remove('low');
+  if(t.dataset.p==='pGhost')showGhost('above',ghostYear);
+  else if(t.dataset.p==='pTime')pickEpoch(cur,true);
+}
+tabs.forEach(t=>t.onclick=()=>openTab(t));
+$('#handle').onclick=()=>{$('#sheet').classList.toggle('low');fit();};
+// Dotyk modelu zwija panel, żeby było widać więcej.
+addEventListener('message',e=>{
+  if(e.source!==model.contentWindow||e.data?.ratusz!==true)return;
+  if(e.data.ready&&!ready){ready=true;$('#msg').hidden=true;if(pending)model.contentWindow.postMessage({ratusz:true,...pending},'*');}
+  else if(e.data.manualCamera&&!$('#sheet').classList.contains('low')){$('#sheet').classList.add('low');fit();}
+  else if(e.data.unavailable)fail();
+});
+function fail(){if(ready)return;const m=$('#msg');m.hidden=false;m.textContent='Model 3D nie wczytał się. Sprawdź połączenie z internetem i odśwież stronę.';}
+setTimeout(fail,15000);
+// Model zajmuje tylko część ekranu nad panelem, żeby ratusz nie chował się pod nim.
+function fit(){
+  const sh=$('#sheet'),low=sh.classList.contains('low');
+  const cover=low?64:sh.offsetHeight-14;
+  model.style.height=Math.max(260,innerHeight-cover)+'px';
+}
+new ResizeObserver(fit).observe($('#sheet'));
+$('#sheet').addEventListener('transitionend',fit);
+addEventListener('resize',fit);
+
+// Start: ratusz z 1580 r., po „Zobacz” od razu oś czasu
+send({epoch:1580,cam:HOME[0],tgt:HOME[1],orbit:true});
+$('#go').onclick=()=>{
+  $('#intro').classList.add('gone');
+  setTimeout(()=>$('#intro').remove(),600);
+  openTab(tabs[0]);fit();
+};
+
+// ============================================================
+// GRA: 1. Która to epoka? · 2. Ułóż oś czasu · 3. Uratuj ratusz 1749
+// Fakty wyłącznie z dane/epoki.json i dane/wydarzenia.json.
+// Wpisy z „DO SPRAWDZENIA” (1781, 1794, 1944) nie są poprawną odpowiedzią.
+// ============================================================
+(() => {
+  const ico=(path,cls='g-ico',vb='0 0 32 32')=>`<svg class="${cls}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  const ICO={
+    ok:ico('<circle cx="16" cy="16" r="12"/><path d="M10.5 16.5l4 4 7-8"/>'),
+    bad:ico('<circle cx="16" cy="16" r="12"/><path d="M11.5 11.5l9 9M20.5 11.5l-9 9"/>'),
+    next:ico('<path d="M12 6l10 10-10 10"/>'),
+    back:ico('<path d="M20 6L10 16l10 10"/>'),
+    clock:ico('<circle cx="16" cy="16" r="12"/><path d="M16 8v8l5 3"/><path d="M16 4v2M28 16h-2M16 28v-2M4 16h2"/>'),
+    hourglass:ico('<path d="M8 4h16M8 28h16M10 4c0 7 12 7 12 12s-12 5-12 12M22 4c0 7-12 7-12 12s12 5 12 12"/><path d="M13 25h6"/>'),
+    flame:ico('<path d="M16 3c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 4-8 0 3 1 5 3 5 0-4-2-7 0-12z"/>'),
+    trophy:ico('<path d="M10 4h12v8a6 6 0 0 1-12 0zM10 7H5c0 4 2 6 5 6M22 7h5c0 4-2 6-5 6M16 18v5M11 28h10M12 28l1-5h6l1 5"/>','g-trophy'),
+    replay:ico('<path d="M26 16a10 10 0 1 1-3-7.1M26 4v6h-6"/>'),
+    star:ico('<path d="M16 3l3.9 8 8.6 1.2-6.2 6 1.5 8.6L16 22.7l-7.8 4.1 1.5-8.6-6.2-6 8.6-1.2z"/>'),
+    tower:ico('<path d="M16 2v5M12 7h8l2 6H10zM10 13h12v25H10zM4 22h6v16H4zM22 22h6v16h-6zM14 38v-6a2 2 0 0 1 4 0v6M15 19h2v3h-2z"/>','g-ico','0 0 32 40')
+  };
+
+  // Pary epok zbyt podobnych w modelu (nie dawać ich razem w pytaniu).
+  const FORBIDDEN_PAIRS={1429:[1580],1580:[1429],1607:[1621],1621:[1607],1781:[1794,1789],1794:[1781],1789:[1781]};
+
+  // Pula czystych, rozpoznawalnych epok (brak „DO SPRAWDZENIA”).
+  const QUIZ_POOL=[
+    {rok:1300,view:'ulica',pos:'50% 62%',hint:'Widok z ulicy'},
+    {rok:1429,view:'lot',pos:'50% 42%',hint:'Widok z lotu ptaka'},
+    {rok:1701,view:'ulica',pos:'50% 52%',hint:'Widok z ulicy'},
+    {rok:1749,view:'lot',pos:'50% 44%',hint:'Widok z lotu ptaka'},
+    {rok:1817,view:'lot',pos:'50% 46%',hint:'Widok z lotu ptaka'},
+    {rok:1855,view:'ulica',pos:'50% 56%',hint:'Widok z ulicy'},
+    {rok:1953,view:'ulica',pos:'50% 56%',hint:'Widok z ulicy'},
+    {rok:2026,view:'ulica',pos:'50% 56%',hint:'Widok z ulicy'}
+  ];
+
+  // Karty osi czasu: wyłącznie fakty ze źródłami, bez „DO SPRAWDZENIA”.
+  const TL_POOL=[
+    {rok:1300,kiedy:'ok. 1300',tytul:'Lokacja miasta i Rynku',img:'grafika/epoki_ulica/1300.jpg',pos:'50% 60%',src:'Żaryn 1953 · Pela 2001 · Wikipedia',v:shot(1300,HOME[0],HOME[1])},
+    {rok:1429,kiedy:'1429',tytul:'Pierwsza wzmianka',img:'grafika/epoki_lot/1429.jpg',pos:'50% 44%',src:'Żaryn 1953 · Bystroń 1977',v:shot(1429,HOME[0],HOME[1])},
+    {rok:1701,kiedy:'1701',tytul:'Kramy Tylmana',img:'grafika/epoki_ulica/1701.jpg',pos:'50% 52%',src:'Żaryn 1953 · Zwierz 2014',v:shot(1701,HOME[0],HOME[1])},
+    {rok:1749,kiedy:'1749',tytul:'Gdy płonęła wieża',img:'grafika/wydarzenia/wydarzenie_1749_pozar.jpg',pos:'50% 38%',src:'Żaryn 1953 (za „Kurierem Polskim”)',v:shot(1749,[24,23,-30],[0,11,-6])},
+    {rok:1789,kiedy:'2 XII 1789',tytul:'Czarna procesja',img:'grafika/wydarzenia/wydarzenie_1789_czarna_procesja.jpg',pos:'50% 46%',src:'Zwierz 2014, przyp. 21',v:shot(1789,[42,3.8,21],[36,1.4,13])},
+    {rok:1817,kiedy:'27 VII 1817',tytul:'Rozbiórka',img:'grafika/wydarzenia/wydarzenie_1817_rozbiorka.jpg',pos:'50% 46%',src:'Żaryn 1953; Pela 2001',v:shot(1817,[52,46,54],[0,14,0])},
+    {rok:1855,kiedy:'1855',tytul:'Syrenka',img:'grafika/epoki_ulica/1855.jpg',pos:'50% 56%',src:'Zwierz 2014 · Pela 2001 · Wikipedia',v:shot(1855,HOME[0],HOME[1])},
+    {rok:1953,kiedy:'1953',tytul:'Odbudowa',img:'grafika/epoki_ulica/1953.jpg',pos:'50% 56%',src:'Pela 2001 · Wikipedia',v:shot(1953,HOME[0],HOME[1])},
+    {rok:2026,kiedy:'dziś',tytul:'Rynek dzisiaj',img:'grafika/epoki_ulica/2026.jpg',pos:'50% 56%',src:'UNESCO · Pela 2001 · Zwierz 2014',v:shot(2026,HOME[0],HOME[1])}
+  ];
+
+  // Pozycje płomieni dopasowane do kadru wydarzenia/wydarzenie_1749_pozar.jpg (9:16).
+  const FIRE_SPOTS=[
+    {x:53,y:21},{x:46,y:30},{x:62,y:29},{x:53,y:27},
+    {x:21,y:45},{x:31,y:46},{x:41,y:44},{x:37,y:39}
+  ];
+
+  const modal=$('#gameModal'),gKick=$('#gKick'),gTitle=$('#gTitle'),gScoreVal=$('#gScoreVal'),
+        gProg=$('#gProg'),gBody=$('#gBody'),gPeekBar=$('#gPeekBar'),gPeekTitle=$('#gPeekTitle'),gBest=$('#gBest');
+  const reducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const shuffle=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;};
+  const epByYear=y=>EP.find(e=>e.y===y);
+  const srcText=e=>[...e.s].map(k=>k==='N'?'Norblin 1794':SRC[k]).join(' · ');
+  const imgPath=(view,rok)=>`grafika/epoki_${view}/${rok}.jpg`;
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const BEST_KEY='ratusz_gra_best_v1';
+
+  let state={mode:'all',stages:[],stageIdx:0,epochQ:[],epochIdx:0,epochScore:0,tlItems:[],tlScore:0,tlChecked:false,fireScore:0,fireSaved:0,fireTimer:null,fireSpawn:null,activeFlames:new Set(),fireEnded:false};
+
+  function getBest(){try{return Number(localStorage.getItem(BEST_KEY))||0;}catch{return 0;}}
+  function saveBest(val){try{if(val>getBest())localStorage.setItem(BEST_KEY,String(val));}catch{}renderBest();}
+  function renderBest(){const b=getBest();if(b>0){gBest.hidden=false;gBest.innerHTML=ICO.star+`Rekord: ${b}/12`;}else{gBest.hidden=true;}}
+  renderBest();
+
+  function totalScore(){return state.epochScore+state.tlScore+state.fireScore;}
+  function updateHeader(kick,title,steps,curStep){
+    gKick.textContent=kick;
+    gTitle.textContent=title;
+    gScoreVal.textContent=String(totalScore());
+    gProg.innerHTML=steps>0?Array.from({length:steps},(_,i)=>`<i class="${i<curStep?'done':i===curStep?'on':''}"></i>`).join(''):'';
+  }
+  function stopFireTimers(){
+    if(state.fireTimer){clearInterval(state.fireTimer);state.fireTimer=null;}
+    if(state.fireSpawn){clearTimeout(state.fireSpawn);state.fireSpawn=null;}
+  }
+  function closeGame(){
+    stopFireTimers();
+    gPeekBar.hidden=true;
+    modal.hidden=true;
+    renderBest();
+  }
+  function peek3D(epochObj,label){
+    const idx=EP.findIndex(e=>e.y===epochObj.epoch);
+    if(idx>=0)cur=idx;
+    street=false;
+    setYear(epochObj.epoch);
+    send({ghost:false,cam:HOME[0],tgt:HOME[1],duration:1.8,...epochObj});
+    gPeekTitle.textContent=label;
+    modal.hidden=true;
+    gPeekBar.hidden=false;
+  }
+  $('#gPeekBack').onclick=()=>{gPeekBar.hidden=true;modal.hidden=false;};
+  $('#gClose').onclick=closeGame;
+
+  function startGame(mode){
+    stopFireTimers();
+    gPeekBar.hidden=true;
+    state={
+      mode,
+      stages:mode==='all'?['epoch','timeline','fire']:[mode],
+      stageIdx:0,
+      epochQ:[],epochIdx:0,epochScore:0,
+      tlItems:[],tlScore:0,tlChecked:false,
+      fireScore:0,fireSaved:0,fireTimer:null,fireSpawn:null,activeFlames:new Set(),fireEnded:false
+    };
+    modal.hidden=false;
+    runStage();
+  }
+
+  function runStage(){
+    stopFireTimers();
+    const st=state.stages[state.stageIdx];
+    if(!st){renderSummary();return;}
+    if(st==='epoch')startEpochRound();
+    else if(st==='timeline')startTimelineRound();
+    else if(st==='fire')startFireRound();
+  }
+  function nextStage(){state.stageIdx++;runStage();}
+
+  // ---------- RUNDA 1: KTÓRA TO EPOKA? ----------
+  function buildEpochOptions(targetYear){
+    const forbid=new Set(FORBIDDEN_PAIRS[targetYear]||[]);
+    forbid.add(targetYear);
+    const candidates=shuffle(QUIZ_POOL.map(q=>q.rok).filter(y=>!forbid.has(y)));
+    const picked=[targetYear];
+    for(const y of candidates){
+      if(picked.length>=4)break;
+      const conflicts=picked.some(p=>(FORBIDDEN_PAIRS[p]||[]).includes(y));
+      if(!conflicts)picked.push(y);
+    }
+    return picked.sort((a,b)=>a-b);
+  }
+  function preloadImage(src){const im=new Image();im.src=src;}
+  function startEpochRound(){
+    state.epochQ=shuffle(QUIZ_POOL).slice(0,4);
+    state.epochIdx=0;state.epochScore=0;
+    renderEpochQ();
+  }
+  function renderEpochQ(){
+    const q=state.epochQ[state.epochIdx];
+    const next=state.epochQ[state.epochIdx+1];
+    if(next)preloadImage(imgPath(next.view,next.rok));
+    const opts=buildEpochOptions(q.rok);
+    const stageLbl=state.mode==='all'?'Etap 1 z 3 · ':'';
+    updateHeader(`${stageLbl}Pytanie ${state.epochIdx+1} z ${state.epochQ.length}`,'Która to epoka?',state.epochQ.length,state.epochIdx);
+
+    gBody.innerHTML=`
+      <div class="q-stage">
+        <img src="${imgPath(q.view,q.rok)}" alt="Kadr Rynku Starego Miasta (${q.hint})" style="object-position:${q.pos}" loading="lazy">
+        <span class="q-badge">${q.hint}</span>
+      </div>
+      <div class="q-prompt">Wybierz rok widocznego kadru</div>
+      <div class="q-opts" id="qOpts">
+        ${opts.map(y=>{const e=epByYear(y);return `<button class="q-opt" data-y="${y}">${esc(e.lab)}</button>`;}).join('')}
+      </div>
+      <div id="qFbSlot" aria-live="polite"></div>`;
+
+    const buttons=[...gBody.querySelectorAll('.q-opt')];
+    buttons.forEach(btn=>{
+      btn.onclick=()=>{
+        const chosen=Number(btn.dataset.y);
+        const correct=chosen===q.rok;
+        if(correct)state.epochScore++;
+        gScoreVal.textContent=String(totalScore());
+        buttons.forEach(b=>{
+          b.disabled=true;
+          const by=Number(b.dataset.y);
+          if(by===q.rok)b.classList.add('ok');
+          else if(by===chosen&&!correct)b.classList.add('bad');
+        });
+        const ep=epByYear(q.rok);
+        // Przestaw model 3D w tle na tę epokę
+        const idx=EP.findIndex(e=>e.y===q.rok);
+        if(idx>=0)cur=idx;
+        street=false;setYear(q.rok);
+        send({epoch:q.rok,ghost:false,cam:HOME[0],tgt:HOME[1],duration:1.8});
+
+        const isLast=state.epochIdx>=state.epochQ.length-1;
+        const nextLabel=isLast?(state.stages[state.stageIdx+1]?'Etap 2: Oś czasu':'Podsumowanie'):'Następne pytanie';
+        // Zamień przyciski na zwięzłą kartę ze źródłem i hipotezą (bez przewijania)
+        $('#qOpts').hidden=true;
+        gBody.querySelector('.q-prompt').hidden=true;
+        $('#qFbSlot').innerHTML=`
+          <div class="g-fb ${correct?'ok':'bad'}">
+            <div class="g-fb-head">${correct?ICO.ok:ICO.bad}${correct?'Dobrze!':'To '+esc(ep.lab)} · ${esc(ep.t)}</div>
+            <div class="g-fb-desc">${esc(ep.x)}</div>
+            <div class="g-cert hip">Hipoteza: ${esc(ep.hip)}</div>
+            <div class="g-cert">Źródła: ${esc(srcText(ep))}</div>
+          </div>
+          <div class="g-actions">
+            <button class="g-btn" id="qPeek">${ICO.tower}Zobacz w 3D</button>
+            <button class="g-btn primary" id="qNext">${nextLabel}${ICO.next}</button>
+          </div>`;
+        $('#qPeek').onclick=()=>peek3D({epoch:q.rok},`${ep.lab} · ${ep.t}`);
+        $('#qNext').onclick=()=>{
+          if(isLast)nextStage();
+          else{state.epochIdx++;renderEpochQ();}
+        };
+      };
+    });
+  }
+
+  // ---------- RUNDA 2: UŁÓŻ OŚ CZASU ----------
+  function startTimelineRound(){
+    const chosen=shuffle(TL_POOL).slice(0,5);
+    const sortedYears=chosen.map(c=>c.rok).sort((a,b)=>a-b);
+    let arr=shuffle(chosen);
+    let guard=0;
+    while(arr.every((it,i)=>it.rok===sortedYears[i])&&guard<10){arr=shuffle(chosen);guard++;}
+    state.tlItems=arr;state.tlScore=0;state.tlChecked=false;
+    renderTimeline();
+  }
+  function renderTimeline(movedIdx=-1){
+    const stageLbl=state.mode==='all'?'Etap 2 z 3 · ':'';
+    updateHeader(`${stageLbl}5 wydarzeń`,'Ułóż oś czasu',5,0);
+    gBody.innerHTML=`
+      <div class="tl-hint">Ułóż karty od najstarszego (1) do najnowszego (5)</div>
+      <div class="tl-list" id="tlList">
+        ${state.tlItems.map((it,i)=>`
+          <div class="tl-item${i===movedIdx?' moved':''}">
+            <span class="tl-num">${i+1}</span>
+            <img class="tl-thumb" src="${it.img}" alt="${esc(it.tytul)}" style="object-position:${it.pos}" loading="lazy">
+            <div class="tl-info">
+              <div class="tl-title">${esc(it.tytul)}</div>
+              <div class="tl-sub">${i===0?'Najstarsze':i===state.tlItems.length-1?'Najnowsze':'Użyj strzałek'}</div>
+            </div>
+            <div class="tl-arrows">
+              <button class="tl-arr up" data-mv="-1" data-i="${i}" aria-label="Przesuń ${esc(it.tytul)} wyżej"${i===0?' disabled':''}>${ICO.back}</button>
+              <button class="tl-arr dn" data-mv="1" data-i="${i}" aria-label="Przesuń ${esc(it.tytul)} niżej"${i===state.tlItems.length-1?' disabled':''}>${ICO.next}</button>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="g-actions">
+        <button class="g-btn primary" id="tlCheck">${ICO.ok}Sprawdź kolejność</button>
+      </div>`;
+
+    gBody.querySelectorAll('.tl-arr').forEach(btn=>{
+      btn.onclick=()=>{
+        const i=Number(btn.dataset.i),d=Number(btn.dataset.mv),j=i+d;
+        if(j<0||j>=state.tlItems.length)return;
+        [state.tlItems[i],state.tlItems[j]]=[state.tlItems[j],state.tlItems[i]];
+        renderTimeline(j);
+      };
+    });
+    $('#tlCheck').onclick=checkTimeline;
+  }
+  function checkTimeline(){
+    const correct=state.tlItems.slice().sort((a,b)=>a.rok-b.rok);
+    let pts=0;
+    const hit=correct.map((it,i)=>{const ok=state.tlItems[i].rok===it.rok;if(ok)pts++;return ok;});
+    state.tlScore=pts;
+    state.tlChecked=true;
+    const stageLbl=state.mode==='all'?'Etap 2 z 3 · ':'';
+    updateHeader(`${stageLbl}Poprawnych miejsc: ${pts}/5`,'Poprawna kolejność',5,5);
+    const nextLabel=state.stages[state.stageIdx+1]?'Etap 3: Pożar 1749':'Podsumowanie';
+    gBody.innerHTML=`
+      <div class="tl-hint" aria-live="polite">Trafione miejsca: <b>${pts} z 5</b> · dotknij karty, by zobaczyć model 3D</div>
+      <div class="tl-list">
+        ${correct.map((it,i)=>`
+          <button class="tl-res-item ${hit[i]?'ok':'bad'}" data-r="${it.rok}">
+            <span class="tl-num">${i+1}</span>
+            <img class="tl-thumb" src="${it.img}" alt="" style="object-position:${it.pos}" loading="lazy">
+            <div class="tl-info">
+              <div class="tl-res-yr">${esc(it.kiedy)}</div>
+              <div class="tl-title">${esc(it.tytul)}</div>
+              <div class="tl-res-src">${esc(it.src)}</div>
+            </div>
+            <span class="tl-mark">${hit[i]?ICO.ok:ICO.bad}</span>
+          </button>`).join('')}
+      </div>
+      <div class="g-actions">
+        <button class="g-btn primary" id="tlNext">${nextLabel}${ICO.next}</button>
+      </div>`;
+    gBody.querySelectorAll('.tl-res-item').forEach(btn=>{
+      btn.onclick=()=>{
+        const it=correct.find(c=>c.rok===Number(btn.dataset.r));
+        if(it)peek3D(it.v,`${it.kiedy} · ${it.tytul}`);
+      };
+    });
+    $('#tlNext').onclick=nextStage;
+  }
+
+  // ---------- RUNDA 3: URATUJ RATUSZ 1749 ----------
+  function startFireRound(){
+    state.fireScore=0;state.fireSaved=0;state.fireEnded=false;state.activeFlames.clear();
+    const myState=state;
+    let timeLeft=15;
+    const stageLbl=state.mode==='all'?'Etap 3 z 3 · ':'';
+    updateHeader(`${stageLbl}Mini-gra zręcznościowa`,'Uratuj ratusz 1749',1,0);
+
+    gBody.innerHTML=`
+      <div class="f-hud" aria-live="polite">
+        <span class="f-stat" id="fTime">${ICO.hourglass}<span>15 s</span></span>
+        <div class="f-bar"><i id="fBar" style="width:100%"></i></div>
+        <span class="f-stat" id="fSaved">${ICO.flame}<span>0</span></span>
+      </div>
+      <div class="f-stage">
+        <div class="f-frame" id="fFrame">
+          <img src="grafika/wydarzenia/wydarzenie_1749_pozar.jpg" alt="Pożar ratusza w 1749 roku — dotykaj płomieni, aby je zgasić" loading="lazy">
+        </div>
+      </div>
+      <div class="tl-hint">Dotykaj płomieni na wieży i dachu, zanim minie czas!</div>`;
+
+    const frame=$('#fFrame');
+    const fitFireFrame=()=>{
+      const st=frame.parentElement;if(!st)return;
+      const w=st.clientWidth,h=st.clientHeight,ratio=9/16;
+      const fw=Math.min(w,h*ratio);
+      frame.style.width=Math.max(120,Math.floor(fw))+'px';
+      frame.style.height=Math.max(200,Math.floor(fw/ratio))+'px';
+    };
+    fitFireFrame();
+    const ro=new ResizeObserver(()=>{if(state===myState&&!myState.fireEnded)fitFireFrame();else ro.disconnect();});
+    ro.observe(frame.parentElement);
+
+    const tooClose=idx=>{
+      const fw=frame.clientWidth||320,fh=frame.clientHeight||568,pt=FIRE_SPOTS[idx];
+      for(const a of myState.activeFlames){
+        const q=FIRE_SPOTS[a];
+        if(Math.hypot((pt.x-q.x)*fw/100,(pt.y-q.y)*fh/100)<62)return true;
+      }
+      return false;
+    };
+    const spawnOne=()=>{
+      if(state!==myState||myState.fireEnded||myState.activeFlames.size>=4)return;
+      const free=FIRE_SPOTS.map((_,i)=>i).filter(i=>!myState.activeFlames.has(i)&&!tooClose(i));
+      if(!free.length)return;
+      const idx=free[Math.floor(Math.random()*free.length)];
+      const pt=FIRE_SPOTS[idx];
+      myState.activeFlames.add(idx);
+      const b=document.createElement('button');
+      b.className='f-flame';
+      b.style.left=pt.x+'%';
+      b.style.top=pt.y+'%';
+      b.setAttribute('aria-label','Zgaś płomień');
+      b.innerHTML=ICO.flame;
+      const putOut=()=>{
+        if(state!==myState||myState.fireEnded||!myState.activeFlames.has(idx))return;
+        myState.activeFlames.delete(idx);
+        myState.fireSaved++;
+        const nextPts=myState.fireSaved>=10?3:myState.fireSaved>=6?2:myState.fireSaved>=1?1:0;
+        if(nextPts!==myState.fireScore){myState.fireScore=nextPts;gScoreVal.textContent=String(totalScore());}
+        const savedEl=$('#fSaved');if(savedEl)savedEl.innerHTML=ICO.flame+`<span>${myState.fireSaved}</span>`;
+        if(!reducedMotion()){
+          const sp=document.createElement('div');
+          sp.className='f-splash';
+          sp.style.left=pt.x+'%';sp.style.top=pt.y+'%';
+          frame.appendChild(sp);
+          setTimeout(()=>sp.remove(),480);
+        }
+        b.remove();
+        setTimeout(spawnOne,reducedMotion()?280:180);
+      };
+      b.addEventListener('pointerdown',e=>{e.preventDefault();putOut();});
+      b.addEventListener('click',putOut);
+      frame.appendChild(b);
+    };
+
+    // Pierwsze 3 płomienie od razu na wieży i dachu
+    spawnOne();spawnOne();spawnOne();
+    const spawnLoop=()=>{if(state!==myState||myState.fireEnded)return;spawnOne();myState.fireSpawn=setTimeout(spawnLoop,900);};
+    myState.fireSpawn=setTimeout(spawnLoop,900);
+
+    myState.fireTimer=setInterval(()=>{
+      if(state!==myState||myState.fireEnded)return;
+      timeLeft--;
+      const tEl=$('#fTime');
+      if(tEl){
+        tEl.innerHTML=ICO.hourglass+`<span>${Math.max(0,timeLeft)} s</span>`;
+        tEl.classList.toggle('urgent',timeLeft<=5);
+      }
+      const bar=$('#fBar');
+      if(bar)bar.style.width=Math.max(0,(timeLeft/15)*100)+'%';
+      if(timeLeft<=0)endFireRound();
+    },1000);
+  }
+  function endFireRound(){
+    if(state.fireEnded)return;
+    state.fireEnded=true;
+    stopFireTimers();
+    const ev1749=EVENTS[0];
+    const ep1749=epByYear(1749);
+    // Ustaw model 3D na pożar 1749
+    const idx=EP.findIndex(e=>e.y===1749);
+    if(idx>=0)cur=idx;
+    street=false;setYear(1749);
+    send({...ev1749.v,ghost:false,duration:2.4});
+
+    const stageLbl=state.mode==='all'?'Etap 3 z 3 · ':'';
+    updateHeader(`${stageLbl}Zgaszone: ${state.fireSaved}`,'Co naprawdę się stało?',1,1);
+    const nextLabel=state.mode==='all'?'Zobacz wynik':'Zagraj ponownie';
+    gBody.innerHTML=`
+      <div class="q-stage">
+        <img src="grafika/wydarzenia/wydarzenie_1749_pozar.jpg" alt="Pożar ratusza w 1749 r." style="object-position:50% 35%">
+        <span class="q-badge">Zgaszone płomienie: ${state.fireSaved} · +${state.fireScore}/3 pkt</span>
+      </div>
+      <div class="g-fb ok" aria-live="polite">
+        <div class="g-fb-head">${ICO.flame}1749 · ${esc(ev1749.t)}</div>
+        <div class="g-fb-desc">${esc(ev1749.x)} Ratusz ocalili podkomorzy Kazimierz Poniatowski i gwardia koronna.</div>
+        <div class="g-cert hip">Hipoteza: ${esc(ep1749.hip)}</div>
+        <div class="g-cert">Źródło: ${esc(ev1749.s)}</div>
+      </div>
+      <div class="g-actions">
+        <button class="g-btn" id="fPeek">${ICO.tower}Zobacz w 3D</button>
+        <button class="g-btn primary" id="fDone">${nextLabel}${state.mode==='all'?ICO.next:ICO.replay}</button>
+      </div>`;
+    $('#fPeek').onclick=()=>peek3D(ev1749.v,'1749 · Gdy płonęła wieża');
+    $('#fDone').onclick=()=>state.mode==='all'?nextStage():startGame('fire');
+  }
+
+  // ---------- PODSUMOWANIE ----------
+  function renderSummary(){
+    stopFireTimers();
+    const score=totalScore();
+    const maxScore=12;
+    saveBest(score);
+    updateHeader('Koniec gry','Twój wynik',3,3);
+    const msg=score>=10?'Świetna robota! Znasz historię Rynku ze źródeł.':score>=6?'Dobry wynik! Wróć do modelu 3D, by obejrzeć szczegóły.':'Dobry początek! Spróbuj jeszcze raz — model 3D podpowie.';
+    gBody.innerHTML=`
+      <div class="g-end" aria-live="polite">
+        ${ICO.trophy}
+        <div class="g-end-score">${score}<small> / ${maxScore}</small></div>
+        <div class="g-end-msg">${msg}</div>
+        <div class="g-break">
+          <div class="g-break-row"><span>${ICO.clock}Która to epoka?</span><b>${state.epochScore} / 4</b></div>
+          <div class="g-break-row"><span>${ICO.hourglass}Ułóż oś czasu</span><b>${state.tlScore} / 5</b></div>
+          <div class="g-break-row"><span>${ICO.flame}Uratuj ratusz 1749 (${state.fireSaved} zg.)</span><b>${state.fireScore} / 3</b></div>
+        </div>
+        <div class="g-mini-key" style="justify-content:center;margin-top:2px">
+          <span style="--dot:var(--c-src)">źródło</span>
+          <span style="--dot:var(--c-prob)">prawdopodobne</span>
+          <span style="--dot:var(--c-hip)">hipoteza</span>
+        </div>
+      </div>
+      <div class="g-actions">
+        <button class="g-btn" id="gExplore">${ICO.tower}Model 3D</button>
+        <button class="g-btn primary" id="gReplay">${ICO.replay}Zagraj ponownie</button>
+      </div>`;
+    $('#gReplay').onclick=()=>startGame('all');
+    $('#gExplore').onclick=()=>{closeGame();openTab(tabs[0]);};
+  }
+
+  $('#gStartAll').onclick=()=>startGame('all');
+  document.querySelectorAll('#pGame [data-mode]').forEach(b=>{
+    b.onclick=()=>startGame(b.dataset.mode);
+  });
+})();
+</script>
+</body>
+</html>

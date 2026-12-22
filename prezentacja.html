@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:search" content="Ratusz, którego nie ma. Pełnoekranowa prezentacja 3D o Rynku Starego Miasta w Warszawie. 16 epok w 48 sekund, umowna scena walk w 1944 roku, opisy na rozmytym tle. Duch ratusza z 1429 lub 1781 roku nad dzisiejszym placem, świetliste obrysy na bruku i widok spod Syrenki. Kremowe napisy, miedziane linie, zielone, żółte i fioletowe oznaczenia pewności.">
+<title>Ratusz, którego nie ma · Stara Warszawa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --c-src:#77b8a4;--c-prob:#ddb057;--c-hip:#ae95dc;
+  --paper:#fff3dc;--copper:#f29b70;--ink:#121920;--line:#eee1c64d;
+  --side:clamp(20px,4.35vw,90px);--nav:clamp(54px,8vh,84px);
+  --title:"Alegreya SC",Georgia,serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font:500 clamp(16px,1.35vw,25px)/1.28 "Alegreya Sans","Segoe UI",sans-serif}
+button{color:inherit;background:transparent;font:inherit;cursor:pointer;border:none;padding:.46em .7em;min-height:40px}
+button:disabled{opacity:.36;cursor:default}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button:enabled:hover{color:white;background:#ffffff20}
+#model,#stage,#shade{position:fixed;inset:0;width:100%;height:100%;border:0}
+#stage{background:linear-gradient(145deg,#364550,#1b242c 68%,#10141c);overflow:hidden}
+#still{width:100%;height:100%;object-fit:cover;transform:scale(1.48);opacity:.69}
+#model{opacity:0;pointer-events:none;transition:opacity .7s}
+body.ready #model{opacity:1}
+body.live.ready #model{pointer-events:auto}
+#shade{pointer-events:none;background:
+ linear-gradient(0deg,#080f15 0%,#0a1119c9 12%,#0b121970 34%,transparent 65%),
+ linear-gradient(90deg,#0d131bba,transparent 65%),
+ linear-gradient(180deg,#0a121ad4,transparent 22%)}
+header,main,nav,#status,#veil{position:fixed}
+header{left:var(--side);right:var(--side);top:4.1vh;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;text-shadow:0 2px 6px #0009}
+#brand{display:flex;gap:.8em;align-items:center;font:700 1.12em var(--title)}
+#brand svg{height:2.55em;width:2em;color:var(--copper)}
+#brand small,#chapter,#status,.caption{font:700 .77em/1.2 "Alegreya Sans","Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#brand small{display:block;color:#ede2d1;margin-top:.25em;font-size:.57em}
+#year{font:500 clamp(42px,5.1vw,104px)/.88 var(--title);font-variant-numeric:lining-nums tabular-nums;text-align:right}
+#ticks{display:flex;justify-content:flex-end;align-items:start;gap:clamp(4px,.45vw,12px);margin-top:.8em}
+#ticks i{display:block;width:2px;height:.48em;background:#fff8}
+#ticks i.past{background:var(--copper)}
+#ticks i.here{width:4px;height:1.04em;background:var(--copper)}
+#status{right:var(--side);top:calc(6vh + clamp(42px,5.1vw,104px) + 2.3em);background:#10181edd;padding:.5em .8em;letter-spacing:.05em}
+main{left:var(--side);bottom:calc(var(--nav) + 4.7vh);max-height:73vh;width:calc(100% - 2*var(--side));pointer-events:none;text-shadow:0 2px 12px #0009}
+#copy{max-width:74vw}
+#chapter{color:var(--copper);display:flex;align-items:center;gap:1em;font-size:clamp(14px,1.16vw,24px)}
+#chapter::before{content:"";width:3.2em;height:2px;background:currentColor}
+h1{font:700 clamp(38px,min(5.2vw,8.6vh),108px)/.98 var(--title);margin:.21em 0;letter-spacing:-.025em;text-wrap:balance}
+.cover h1{font-size:clamp(54px,min(7.7vw,12vh),155px)}
+#lead{font-size:clamp(21px,min(2.2vw,3.8vh),44px);max-width:43ch;line-height:1.13;text-wrap:pretty;margin:0}
+#lead:empty,#actions:empty,#extra:empty{display:none}
+.qr{display:flex;align-items:center;gap:1.1em;margin-top:.4em}
+.qr svg{width:clamp(150px,13.5vw,270px);height:auto;padding:.55em;background:#fff3dc;border-radius:.5em;box-shadow:0 0 0 2px var(--copper)}
+.qr b{display:block;line-height:1.1;margin-bottom:.3em;font-family:'Alegreya SC',Georgia,serif;font-size:clamp(20px,1.7vw,34px);color:var(--copper)}
+.qr span{font-size:clamp(15px,1.15vw,22px);line-height:1.35;max-width:22ch;display:block}
+
+#actions,.team,.key{display:flex;gap:.55em;flex-wrap:wrap;margin-top:1.1em}
+#actions button{pointer-events:auto;background:#111b23ed;border:1px solid #fff8;border-radius:3px;padding:.44em .82em;font-weight:700}
+#actions button:hover{border-color:var(--copper);color:var(--copper)}
+#actions button[aria-pressed=true]{color:#1d1816;background:var(--copper);border-color:var(--copper)}
+.team{gap:1.4em;font-size:clamp(15px,1.34vw,30px);margin-top:1.6em}
+.team span{border-top:1px solid var(--copper);padding:.55em .62em 0 0}
+.key{gap:1em;font-size:1.2em}
+.key span,.hyp{display:inline-flex;align-items:center;gap:.48em}
+.key span::before,.hyp::before{content:"";width:.63em;height:.63em;border-radius:50%;background:var(--dot,var(--c-hip))}
+.key span:first-child{--dot:var(--c-src)}
+.key span:nth-child(2){--dot:var(--c-prob)}
+#credit{display:flex;flex-wrap:wrap;gap:.4em 1.6em;margin-top:1.2em;font-size:clamp(14px,1.15vw,24px);color:#ede6dc}
+.hyp{color:#dfcdfb}
+nav{display:flex;align-items:center;gap:.5em;bottom:0;left:var(--side);right:var(--side);height:var(--nav);border-top:1px solid var(--line);font-size:clamp(15px,1.12vw,24px)}
+nav button{display:flex;align-items:center;gap:.5em;border-radius:3px}
+nav svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.5}
+#progress{height:3px;position:absolute;top:-2px;left:0;background:var(--copper);transition:width .42s}
+#counter{font-variant-numeric:tabular-nums}
+#descBtn{margin-left:auto}
+nav button[aria-pressed=true]{background:#ffffff21;color:var(--copper)}
+#veil{inset:0;display:grid;place-items:center;padding:3vh var(--side) calc(var(--nav) + 3vh);background:#060d14bd;animation:reveal .24s ease-out}
+@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){
+  #veil{background:#060d147a;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+#description{width:min(76ch,100%);max-height:calc(94vh - var(--nav));overflow:auto;overscroll-behavior:contain;
+  padding:clamp(18px,3.2vh,46px) clamp(18px,3vw,54px);background:#111b23f5;box-shadow:0 16px 70px #0007;border-top:3px solid var(--copper);
+  font-size:clamp(18px,min(1.65vw,2.85vh),30px);line-height:1.36;scrollbar-color:#ad8067 #111b23}
+#description h2{font:700 1.53em/1.05 var(--title);margin:.42em 0}
+#description p{margin:.65em 0}
+.caption{color:var(--copper)}
+#evidence{display:flex;align-items:baseline;gap:.55em;border-top:1px solid var(--line);padding-top:.8em;margin-top:1em;font-size:.86em}
+#evidence::before{content:"";flex:none;width:.65em;height:.65em;border-radius:50%;background:var(--dot)}
+#sources{margin:.55em 0 0;padding-left:1.35em;color:#d7e5df;font-size:.82em}
+#sources li+li{margin-top:.18em}
+@media(min-width:950px){
+  #sources:has(li:nth-child(4)){columns:2;column-gap:2.4em}
+  #sources li{break-inside:avoid}
+}
+.ghost #lead{max-width:33ch;font-size:clamp(19px,min(2vw,3.35vh),40px)}
+.ghost #actions button:nth-child(3){margin-left:.8em}
+.ghost #shade{background:linear-gradient(0deg,#080f15 0%,#0a1119de 12%,transparent 42%),
+  linear-gradient(60deg,#0d131bf5 4%,transparent 56%),linear-gradient(180deg,#0a121aab,transparent 19%)}
+@media(max-aspect-ratio:1/1){
+  #copy{max-width:100%}
+  #shade{background:linear-gradient(0deg,#0b1119 4%,#0c141cce 29%,transparent 78%,#0c141cbe)}
+  #brand{font-size:.95em}
+  .ghost #actions button:nth-child(3){margin-left:0}
+  .ghost #actions{display:grid;grid-template-columns:repeat(6,1fr)}
+  .ghost #actions button{grid-column:span 2;padding-inline:0}
+  .ghost #actions button:nth-child(-n+2){grid-column:span 3}
+  .team{display:grid;grid-template-columns:repeat(2,1fr);gap:.7em}
+}
+@media(max-width:620px),(max-height:540px){
+  nav button{padding:.3em .42em}
+  #full span,#brand small{display:none}
+  #ticks{margin-top:.45em;gap:3px}
+  #year{font-size:32px}
+  #chapter{font-size:12px}
+  #status{font-size:11px;top:13vh}
+  main{bottom:calc(var(--nav) + 2vh)}
+  #actions,.key,.team{gap:.4em;margin-top:.62em;font-size:15px}
+  #actions button{min-height:36px;padding:.3em .56em}
+  #lead{font-size:19px}
+  #credit{font-size:13px;margin-top:.6em}
+  h1{font-size:clamp(29px,7vh,38px)}
+  .cover h1{font-size:clamp(36px,8vh,56px)}
+}
+@media(max-height:540px){
+  header{top:3vh}
+  #brand svg,#ticks{display:none}
+  #copy{max-width:90vw}
+  #status{top:16vh}
+  .ghost #lead{max-width:46ch;font-size:16px}
+  .ghost #actions button:nth-child(3){margin-left:0}
+}
+@media(max-width:620px) and (max-height:740px){
+  .ghost #lead{font-size:16px}
+  .ghost #credit{display:block;font-size:12px}
+  .ghost .hyp{display:flex}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="still" src="grafika/kadry_blender/e1429.jpg" alt="">
+  <iframe id="model" src="model.html" sandbox="allow-scripts" title="Rynek Starego Miasta w Warszawie w 3D" tabindex="-1"></iframe>
+  <div id="shade"></div>
+</div>
+<header>
+  <div id="brand">
+    <svg viewBox="0 0 38 56" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M1 53h36M5 53V36h4v-5h4v-5h5v5h4v5h5v17m-7-21V19h12v34M18 19 26 5l8 14M26 5V0M12 53v-8a4 4 0 0 1 8 0v8"/>
+      <circle cx="26" cy="25" r="2.6"/>
+    </svg>
+    <div>Stara Warszawa<small>Rynek Starego Miasta</small></div>
+  </div>
+  <div><div id="year"></div><div id="ticks" aria-hidden="true"></div></div>
+</header>
+<div id="status" role="status">Wczytywanie modelu…</div>
+<main>
+  <div id="copy" aria-live="polite">
+    <div id="chapter"></div><h1></h1><p id="lead"></p><div id="extra"></div>
+  </div>
+  <div id="actions"></div>
+  <div id="credit"></div>
+</main>
+<div id="veil" hidden>
+  <section id="description" aria-labelledby="descTitle" tabindex="-1" aria-live="polite">
+    <div class="caption" id="descPart"></div>
+    <h2 id="descTitle"></h2><div id="prose"></div>
+    <div id="evidence"></div>
+    <ul id="sources" aria-label="Źródła slajdu"></ul>
+  </section>
+</div>
+<nav aria-label="Prezentacja">
+  <div id="progress"></div>
+  <button id="prev" title="Wstecz (←)" aria-label="Poprzedni slajd"><svg viewBox="0 0 24 24"><path d="M22 12H2m8-8-8 8 8 8"/></svg></button>
+  <span id="counter"></span>
+  <button id="next" title="Dalej (→)" aria-label="Następny slajd"><svg viewBox="0 0 24 24"><path d="M2 12h20m-8-8 8 8-8 8"/></svg></button>
+  <button id="descBtn" aria-pressed="false" aria-controls="veil" title="Opis (O lub N)" aria-keyshortcuts="O N"><svg viewBox="0 0 24 24"><path d="M4 3h16v13l-5 5H4zM8 8h8M8 12h8m-2 9v-6h6"/></svg><span>Opis</span> O</button>
+  <button id="full" aria-label="Pełny ekran (F)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg><span>Pełny ekran</span> F</button>
+</nav>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const model=$('#model'),veil=$('#veil'),description=$('#description');
+const refs={
+  Z:'S. Żaryn, „Ratusz staromiejski”, Ochrona Zabytków 6 (1953), s. 107–114.',
+  P:'Pela, „Badania archeologiczne na Rynku Starego Miasta…”, Almanach Muzealny 3 (2001), s. 27–44.',
+  W:'Zwierz, „Zapomnienie i uznanie…”, Almanach Muzealny 8 (2014), s. 117–150.',
+  C:'A. Ciborowski, Warszawa (1969).',
+  N:'J. P. Norblin, egzekucja targowiczan 9 V 1794, rysunek (1794).',
+  E:'Wikipedia EN, „Old Town Market Place, Warsaw”, rok DO SPRAWDZENIA.',
+  L:'Wikipedia PL, „Ratusz Starego Miasta w Warszawie”, rok DO SPRAWDZENIA.',
+  B:'J. S. Bystroń, Warszawa (1977), s. 25 i 179.'
+};
+const years=[1300,1429,1580,1607,1621,1701,1749,1764,1781,1789,1794,1817,1855,1944,1953,2026];
+const chapters=['Lokacja miasta','Pierwsza wzmianka','Przebudowa wieży','Pożar kamienic','Hełm z gankiem','Kramy Tylmana','Pożar ratusza','Hołd miast','Nowa fasada','Czarna procesja','Insurekcja','Rozbiórka','Syrenka i targ','Zniszczenie','Odbudowa','Rynek bez ratusza'];
+const nameYear=y=>y===1300?'ok. 1300':y===2026?'Dziś':String(y);
+const qr='<div class="qr"><svg role="img" aria-label="Kod QR: Ratusz w kieszeni" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#fff3dc" d="M0 0h29v29H0z"/><path stroke="#121920" d="M0 0.5h7m3 0h1m2 0h3m2 0h3m1 0h7M0 1.5h1m5 0h1m2 0h8m1 0h1m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m3 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m4 0h6m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m3 0h1m4 0h1m2 0h1m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m2 0h1m1 0h1m1 0h1m1 0h1M0 8.5h1m1 0h5m4 0h2m3 0h2m4 0h5M0 9.5h1m2 0h1m1 0h1m3 0h1m1 0h5m3 0h2m1 0h3m3 0h1M3 10.5h1m1 0h3m1 0h1m3 0h6m2 0h1m1 0h2M3 11.5h1m1 0h1m3 0h2m2 0h1m1 0h1m3 0h1m2 0h4m1 0h1M0 12.5h2m2 0h1m1 0h2m1 0h4m1 0h2m1 0h1m1 0h2m2 0h1m1 0h2M3 13.5h1m4 0h1m1 0h3m2 0h2m2 0h2m1 0h3m3 0h1M0 14.5h1m1 0h3m1 0h1m1 0h1m1 0h1m9 0h3m1 0h3M2 15.5h2m1 0h1m4 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h4m2 0h1M0 16.5h2m4 0h2m1 0h2m1 0h1m4 0h1m2 0h2m1 0h1m1 0h2M0 17.5h2m2 0h2m2 0h1m1 0h1m1 0h4m3 0h6m1 0h1m1 0h1M0 18.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h3m1 0h2m3 0h3m1 0h1M0 19.5h1m3 0h2m3 0h1m1 0h3m1 0h1m2 0h2m4 0h1m2 0h1M0 20.5h1m2 0h4m1 0h3m1 0h1m1 0h1m2 0h1m2 0h5m1 0h3M8 21.5h1m1 0h1m1 0h1m3 0h1m1 0h3m3 0h5M0 22.5h7m3 0h1m4 0h3m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h2m4 0h1m4 0h2m3 0h1m2 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m6 0h3m2 0h5m1 0h2M0 25.5h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h2m5 0h4M0 26.5h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h2m6 0h6M0 27.5h1m5 0h1m3 0h1m1 0h1m3 0h1m3 0h1m4 0h1m1 0h1M0 28.5h7m1 0h2m2 0h1m4 0h3m2 0h1m1 0h3"/></svg><span><b>Ratusz w kieszeni</b>Zeskanuj telefonem i zobacz ratusz na Rynku.<br><small>ratusz-warszawa.surge.sh</small></span></div>';
+const legend='<div class="key"><span>Źródło</span><span>Prawdopodobne</span><span>Hipoteza</span></div>';
+// Każdy kadr określają rok, położenie kamery i punkt, na który patrzy.
+const shot=(epoch,cam,tgt,other={})=>({epoch,cam,tgt,...other});
+const entry=shot(1300,[50,38,43],[0,16,0]);
+const fire=shot(1749,[24,23,-30],[0,11,-6]);
+const finalView=shot(1781,[52,46,54],[0,14,0]);
+const aboveSquare=shot(2026,[18,85,-35],[0,2,0]);
+const byMermaid=shot(2026,[6.6,1.65,7.8],[0,10.5,-4.5],{street:true});
+const slides=[
+  {
+    part:'Dziedzictwo kulturowe',title:'Ratusz,<br>którego nie ma',
+    view:shot(1580,[49,32,45],[1,18,-3]),kind:'cover',
+    seconds:40,refs:'ZP',cert:'hip',
+    description:'Dzień dobry. Opowiemy o budynku, którego dziś nie ma: o ratuszu Starej Warszawy. Przez prawie czterysta lat stał na środku Rynku Starego Miasta, a w 1817 roku go rozebrano.\nNa ekranie widzicie ratusz z 1580 roku, z wieżą. Zapamiętajcie, gdzie stoi wieża względem kamienic, bo za chwilę zobaczymy to samo miejsce dzisiaj. Wiemy, że w 1580 roku miasto zamówiło budowę wieży, ale nie wiemy, jak wyglądało jej zwieńczenie. Spiczasty dach to nasza hipoteza.'
+  },{
+    part:'01 · Wprowadzenie',title:'Gdzie stał ratusz?',
+    lead:'Rozebrano go w 1817 roku. W 1999 roku pod Syrenką archeolodzy znaleźli ślad fundamentu wieży.',
+    view:shot(2026,[13,6,17],[0,2,0]),seconds:80,refs:'ZPW',
+    description:'Tak wygląda Rynek dzisiaj: Syrenka, ogródki, spacerowicze. Ratusza nie ma od 1817 roku. Magistrat przeniósł się na plac Teatralny, a stary budynek rozebrano razem z wagą i kramami.\nZostał po nim tylko ślad w ziemi. W 1999 roku, gdy Syrenka wracała na Rynek, archeolodzy znaleźli w wykopie fundament wieży ratuszowej i kamienny bruk piwnicy. Fundament miał 5,8 metra na 3,6 do 3,8 metra. Pytanie do was: kto wiedział, że na środku Rynku stał kiedyś ratusz?'
+  },{
+    part:'01 · Wprowadzenie',title:'„Do panów rajców na ratusz”',
+    lead:'Tak brzmi pierwsza wzmianka z 1429 roku. Jak zmieniały się siedziba rady i życie wokół niej?',
+    view:shot(1429,[44,25,38],[2,19,0]),seconds:80,refs:'ZPW',
+    description:'Pierwsza wzmianka o ratuszu pochodzi z 13 listopada 1429 roku. W księgach ławniczych zapisano, że interesanci przyszli „do panów rajców na ratusz”. Wiemy więc, że budynek już wtedy stał, ale nie wiemy, kiedy go zbudowano.\nWedług Stanisława Żaryna ratusz miał około 13 na 15 metrów. Schodkowy szczyt to hipoteza, bo Żaryn pisze tylko, że był „zapewne schodkowy”. W tej prezentacji pokażemy, jak ratusz się zmieniał, co działo się wokół niego i skąd o tym wiemy.'
+  },{
+    part:'02 · Koncepcja',title:'Ile miejsca zostało na targ?',
+    lead:'Tablica zatrzymuje jeden widok. W folderze porównujemy ryciny. W modelu możemy obejść wszystkie 36 sklepów wokół ratusza.',
+    view:shot(1701,[27,79,-19],[0,4,-1]),seconds:75,refs:'ZW',
+    description:'Dlaczego model, a nie tablica albo folder? Tablica pokazuje jeden widok, a folder kładzie ryciny obok siebie. Ratusz zmieniał się jednak przez czterysta lat. W modelu widać te zmiany w jednym miejscu i w jednej skali.\nSpójrzcie z góry. W 1701 roku wokół ratusza stanęły kramy Tylmana z Gameren: 36 sklepów z czterema wejściami. Pomiar z 1743 roku daje 34,4 na 54,8 metra. Proponujemy też kod QR przy Syrence, który otworzy ten model na telefonie w miejscu, gdzie stał ratusz.'
+  },{
+    part:'02 · Technologia',title:'Co zmieniło się na wieży?',
+    lead:'Działa w przeglądarce, bez instalacji. Proste bryły zamiast fotorealizmu: model nie udaje dokumentu, a historia jest ważniejsza od efektu.',
+    view:shot(1621,[-26,31,-31],[0,29,-8]),seconds:65,refs:'Z',
+    description:'Model działa w zwykłej przeglądarce, bez instalowania programów. Zbudowaliśmy go w bibliotece three.js, w jednym pliku HTML. Celowo nie robimy fotorealizmu. Proste bryły i spokojne kolory przypominają, że to rekonstrukcja, a nie zdjęcie. Technologia ma pomóc zrozumieć zabytek, a nie przyćmić go efektami.\nPrzykład to wieża. Według Żaryna w latach 1620–1621 dostała ganek i baniasty hełm. Dokładny kształt hełmu to nasze uproszczenie. Spadające cegły to zabieg dydaktyczny: pokazują, co dobudowano, a co zniknęło.'
+  },{
+    part:'02 · Wiarygodność',title:'Skąd to wiemy?',
+    lead:'Wykop potwierdza fundament wieży. Attyka jest prawdopodobna. Schodkowy szczyt pozostaje hipotezą.',
+    extra:legend,view:shot(1429,[31,19,-12],[4,14,-1],{labels:['r-dach-got']}),seconds:65,refs:'ZP',cert:'hip',
+    description:'Najważniejsza zasada projektu: przy każdym elemencie mówimy, skąd o nim wiemy. Używamy trzech kolorów.\nZielony to źródło, czyli coś potwierdzonego w dokumentach albo w wykopie, na przykład fundament wieży. Żółty to rzecz prawdopodobna, wniosek z kilku przesłanek, na przykład attyka nad murami ratusza: późniejszy, barokowy ratusz był już jej „pozbawiony”, więc wcześniej ją miał. Fioletowy to hipoteza, czyli nasza decyzja, tak jak schodkowy szczyt. Dzięki temu ładny obraz nie udaje pewnej wiedzy.'
+  },{
+    part:'03 · Punkt wejścia',title:'Od targu do ratusza',
+    lead:'Wybierz rok. Przeciągnij, żeby obejrzeć szczyt i wieżę.',
+    view:entry,seconds:80,refs:'ZPW',
+    actions:[['ok. 1300',entry],['1429',{epoch:1429,labels:['r-dach-got']}],['1580',{epoch:1580,labels:['zegar']}],['1621',{epoch:1621,labels:['r-attyka']}]],
+    description:'Teraz pokażemy model na żywo. Zaczynamy około 1300 roku. Rynek to wtedy niebrukowany plac targowy. Skąd to wiemy? Archeolodzy znaleźli tu warstwy odpadów targowych z XIV i XV wieku: wióry, ścinki skór, kości i skorupy. Wygląd drewnianych kramów to hipoteza.\nW 1429 roku na placu stoi już murowany ratusz. W widoku z 1580 roku na wieży widać zegar, zawieszony w 1545 roku. W 1621 roku wieża ma baniasty hełm z gankiem. Model można w każdej chwili obrócić myszą.'
+  },{
+    part:'03 · Interakcja',title:'Gdy płonęła wieża',
+    lead:'Kupcy ratowali towary z kramów. Przy ratuszu pomagała gwardia koronna.',
+    view:fire,seconds:95,refs:'ZPW',
+    actions:[['Pożar',fire],['Gwardia',shot(1749,[9,3,-30],[3,1.4,-24])],
+      ['Hołd',shot(1764,[-16,11,33],[0,2,24])],['Procesja',shot(1789,[42,3.8,21],[36,1.4,13])],
+      ['Maj 1794',shot(1794,[-20,12,32],[0,2,26])],
+      ['Sierpień 1944',shot(1944,[-41,6.5,37],[-27,1.5,15])]],
+    texts:[
+      null,['Na wysokości bruku','Pożar znamy z relacji „Kuriera Polskiego”. Liczba gwardzistów i ich ustawienie są umowne.'],
+      ['Hołd miast','Plan pokazuje dekorację uroczystości. Rozstawienie tronu, arkad i ław w modelu jest hipotezą.'],
+      ['Czarna procesja','289 przedstawicieli miast ruszyło ku Zamkowi. Model pokazuje część pochodu.'],
+      ['Tłum na Rynku','Egzekucję przywódców Targowicy przywołują puste szubienice. Ich położenie jest hipotezą.'],
+      ['Przy barykadzie','Walki w sierpniu 1944 (scena umowna, DO SPRAWDZENIA)']
+    ],
+    description:'Rynek to nie tylko budynek, ale też wydarzenia. W 1749 roku piorun podpalił wieżę. Spłonęły zegar, dzwony, dach i piętro. Kupcy ratowali towary z kramów, a ratusz ocalili podkomorzy Kazimierz Poniatowski i gwardia koronna. Wiemy to z „Kuriera Polskiego”, który przytacza Żaryn.\nW 1764 roku miasta złożyły tu hołd Stanisławowi Augustowi. 2 grudnia 1789 roku 289 przedstawicieli miast w czerni pojechało stąd karetami na Zamek, prowadzeni przez Jana Dekerta. W maju 1794 roku przed ratuszem stracono przywódców Targowicy. Liczba postaci i ich ustawienie to nasza hipoteza.',
+    more:'NCE'
+  },{
+    part:'03 · Interakcja',title:'Przekrój przez ratusz',
+    lead:'Piwnica mieściła szynk. Układ sal na parterze i piętrze jest hipotezą.',
+    view:shot(1701,[5,23,10],[0,-1,0],{level:'piwnica',labels:true}),seconds:65,refs:'ZPWB',cert:'hip',
+    actions:[['Piwnica',shot(1701,[5,23,10],[0,-1,0],{level:'piwnica',labels:true})],
+      ['Parter',shot(1701,[-5,24,9],[0,1,0],{level:'parter',labels:true})],
+      ['Piętro',shot(1701,[4,29,8],[0,6,0],{level:'pietro',labels:true})],
+      ['Z zewnątrz',shot(1701,[45,38,38],[0,9,0])]],
+    description:'Zajrzyjmy do środka. W piwnicy działał szynk: książę pozwolił sprzedawać piwo wareckie tylko w jednej piwnicy, właśnie pod ratuszem. Żaryn podaje rok 1478, a Pela 1476, więc tę datę jeszcze sprawdzamy (DO SPRAWDZENIA). W piwnicach było też prawdopodobnie więzienie.\nNa parterze i piętrze pokazujemy salę rady, skarbiec, archiwum i izbę straży. Źródła potwierdzają, że takie pomieszczenia były, ale ich rozmieszczenie, ściany i wyposażenie to nasza hipoteza.'
+  },{
+    part:'03 · Finał',title:'To samo miejsce',
+    lead:'Porównaj dawny ratusz z dzisiejszym placem. Zachowaj ten sam punkt widzenia.',
+    view:finalView,seconds:85,refs:'ZPWCE',
+    actions:[['1781',finalView],['1817',{epoch:1817}],['1855',{epoch:1855}],['1944',{epoch:1944}],['1953',{epoch:1953}],['Dziś',{epoch:2026}],['Cała Starówka',{epoch:2026,overview:true}]],
+    description:'Finał: ten sam punkt widzenia, różne lata. Tak wyglądał ratusz po przebudowie z 1781 roku. 27 lipca 1817 roku zaczęto go rozbierać, a prace prowadziła ekipa Michała Różyckiego.\nW 1855 roku na środku placu stanęła Syrenka z wodotryskiem, a wokół niej działało codzienne targowisko. Po Powstaniu Warszawskim w 1944 roku Niemcy wysadzili Stare Miasto. W latach 1948–1953 kamienice odbudowano, ale ratusza już nie. Na końcu widzimy dzisiejszą Starówkę z Zamkiem, Archikatedrą i Barbakanem.'
+  },{
+    part:'03 · 16 epok w 48 sekund',title:chapters[0],kind:'tour',
+    view:shot(1300,[59,48,64],[0,17,0]),seconds:60,refs:'ZPWCNE',
+    description:'Teraz cała historia Rynku w niecałą minutę. Każdy z szesnastu kadrów trwa trzy sekundy. Patrzcie najpierw na wieżę: rośnie, zmienia hełm, płonie, dostaje drewnianą nadstawę. Po 1817 roku w jej miejscu zostaje pusty plac. Potem przychodzą Syrenka, zniszczenie, odbudowa i dzisiejszy Rynek.\nKolejność wydarzeń opiera się na kartach epok w modelu. Przebudowy opisuje Żaryn, handel i procesję Zwierz, wykopaliska Pela, a zniszczenia Ciborowski.'
+  },{
+    part:'03 · Finał',title:'Duch ratusza',kind:'ghost',
+    lead:'Tu stał ratusz. Tak mógł wyglądać w 1781 roku. Linie na bruku wyznaczają obrys budynku, fundamentu wieży i kramów Tylmana.',
+    view:aboveSquare,seconds:60,refs:'PZ',cert:'hip',
+    actions:[['Z góry',aboveSquare],['Przy Syrence',byMermaid],['Duch 1429',{ghost:1429}],['Duch 1781',{ghost:1781}],['Bez ducha',{ghost:false}]],
+    description:'Wracamy do pytania z początku: gdzie dokładnie stał ratusz? Na dzisiejszym Rynku pokazujemy go jako przezroczystą, świecącą bryłę.\nLinie na bruku opierają się na źródłach. Obrys ratusza ma około 13 na 15 metrów, obrys kramów Tylmana 34,4 na 54,8 metra, a mały prostokąt to fundament wieży znaleziony w 1999 roku. Kształt bryły to rekonstrukcja, ale jej miejsce wynika ze źródeł. Stańmy teraz przy Syrence i spójrzmy w górę: tam byłaby wieża.'
+  },{
+    part:'04 · Ograniczenia',title:'Zug czy Merlini?',
+    lead:'Autorstwo przebudowy z 1781 roku pozostaje do sprawdzenia. Podobne wątpliwości dotyczą dat i proporcji budynku.',
+    view:shot(1781,[16,17,31],[0,9,3]),seconds:85,refs:'ZPWLN',cert:'prob',
+    description:'Teraz ograniczenia, bo nie wszystko da się ustalić. Kto zaprojektował przebudowę z 1781 roku? Żaryn i Zwierz wskazują Szymona Bogumiła Zuga, a polska Wikipedia Dominika Merliniego (DO SPRAWDZENIA).\nŹródła różnią się też datami: przywilej szynku to rok 1476 albo 1478, a egzekucja z 1794 roku to 9 maja albo noc z 9 na 10 maja. Widoków ratusza zachowało się niewiele, więc proporcje dachu i wieży są rekonstrukcją. Dalej warto zbadać projekt przebudowy w Archiwum Głównym Akt Dawnych i pełną dokumentację wykopalisk z 1999 roku.'
+  },{
+    part:'04 · Wyzwania',title:'Ile można dopowiedzieć?',
+    lead:'Źródła opisują targ. Stroje, gesty, liczba osób, dzieci i psy to hipotezy. Zbyt szczegółowy obraz może mylić.',
+    view:shot(1855,[8,2.7,19],[5,1.35,12]),seconds:60,refs:'WP',cert:'hip',
+    description:'Drugie wyzwanie to ludzie. Wiemy, że na Rynku do lat 1911–1912 działało codzienne targowisko. Ale jakie stroje mieli kupujący, ilu ich było i gdzie stali? Tego źródła nie mówią. Wszystkie postacie w modelu, także dzieci i psy, to hipoteza i tak je oznaczamy. Im bardziej szczegółowy obraz, tym łatwiej wziąć go za dokument, dlatego mówimy o tym wprost.\nTrzecie wyzwanie jest techniczne. Starszy telefon może nie nadążyć, więc model sam upraszcza wtedy grafikę.'
+  },{
+    part:'Źródła',title:'Świadectwa Rynku',
+    lead:'Żaryn, „Ratusz staromiejski” (1953) · Pela, „Badania archeologiczne…” (2001) · Zwierz, „Zapomnienie i uznanie…” (2014)',
+    view:shot(1621,[54,44,-49],[0,19,-4]),seconds:45,refs:'ZPWBCN',
+    description:'Na czym się opieramy? Na trzech głównych tekstach. Stanisław Żaryn (1953) opisuje przebudowy ratusza i jego dawne widoki. Pela (2001) przedstawia wyniki badań archeologicznych pod brukiem Rynku. Zwierz (2014) opisuje życie Rynku i jego mieszkańców.\nKorzystaliśmy też z prac Bystronia, Zahorskiego i Ciborowskiego, z rysunku Norblina i ze zbioru ikonografii w serwisie fotopolska.eu. Pełną listę widać pod tym opisem i w kartach epok modelu. Numery stron części pozycji jeszcze sprawdzamy (DO SPRAWDZENIA).'
+  },{
+    part:'Stara Warszawa',title:'Dziękujemy',extra:qr,
+    lead:'Co zobaczycie następnym razem, gdy staniecie przy Syrence?',
+    view:shot(2026,[-28,17,31],[0,2,0]),seconds:25,refs:'PW',
+    description:'Na koniec wracamy do Syrenki. Gdy następnym razem staniecie na Rynku Starego Miasta, pamiętajcie, że w tym miejscu przez prawie czterysta lat stał ratusz: z wieżą, kramami i szynkiem w piwnicy.\nModel możecie otworzyć na telefonie i sami obejrzeć każdą z szesnastu epok. Dziękujemy za uwagę. Chętnie odpowiemy na pytania.'
+  }
+];
+const preview={1429:'e1429',1621:'s1621',1749:'s1749',1781:'e1781b',1789:'p1789b',1794:'s1794',1855:'s1855',1953:'s1953'};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let current=-1,ready=false,failed=false,pending,selected=0;
+let timer=0,frame=0,paused=false;
+const pad=n=>String(n).padStart(2,'0');
+const ticks=years.map(()=>$('#ticks').appendChild(document.createElement('i')));
+function status(text){
+  $('#status').textContent=text;
+  $('#status').hidden=!text;
+}
+function date(y){
+  $('#year').textContent=nameYear(y);
+  const index=years.indexOf(y);
+  ticks.forEach((t,i)=>t.className=i===index?'here':i<index?'past':'');
+  if(!ready){
+    $('#still').hidden=!preview[y];
+    if(preview[y])$('#still').src='grafika/kadry_blender/'+preview[y]+'.jpg';
+    if(failed)status(preview[y]?'Kadr zastępczy · 3D niedostępne':'Model 3D niedostępny');
+  }
+}
+function send(cmd){
+  pending=cmd;
+  if(ready)model.contentWindow.postMessage({ratusz:true,...cmd},'*');
+}
+function button(label,fn){
+  const b=document.createElement('button');
+  b.textContent=label;b.onclick=fn;
+  $('#actions').appendChild(b);
+  return b;
+}
+function credit(slide,scene){
+  const refs=slide.refs+(slide.more||'');
+  const short={Z:'Żaryn 1953',P:'Pela 2001',W:'Zwierz 2014',C:'Ciborowski 1969',N:'Norblin 1794',B:'Bystroń 1977'};
+  const ref=scene.epoch===1794?'NW':scene.epoch===1944?'C':scene.epoch===1855?'WP':scene.epoch===1789?'W':
+    scene.epoch===1749?'Z':scene.epoch===1953?'P':refs.slice(0,2);
+  const hip=scene.ghost===1781?'Hipotezy · kształt wieży, wygląd, liczba i rozmieszczenie osób':
+    scene.ghost===1429?'Hipotezy · szczyt, zwieńczenie wieży, wygląd, liczba i rozmieszczenie osób':
+    scene.level&&scene.level!=='out'?'Układ wnętrz poza piwnicą jest hipotezą':
+    scene.epoch===1781?'Kształt drewnianej wieży to hipoteza':
+    scene.epoch===1944?'Hipoteza · ruiny i scena walk na Rynku · DO SPRAWDZENIA':'Hipoteza · wygląd, stroje, liczba i rozmieszczenie osób';
+  $('#credit').innerHTML='<span>'+(scene.epoch===1944?'Zniszczenia · ':'')+[...ref].map(k=>short[k]).join(' · ')+'</span><span class="hyp">'+hip+'</span>';
+}
+// Osobno wybieramy ujęcie i rekonstrukcję. Zmiana roku zachowuje obrót widza.
+let ghostYear=1781;
+function showGhost(index,entering){
+  clearTimeout(timer);
+  const slide=slides[current],choice=slide.actions[index][1];
+  if(choice.cam)selected=index;
+  else ghostYear=choice.ghost;
+  const view=slide.actions[selected][1];
+  const auto=entering&&ready&&!reduced&&!selected;
+  [...$('#actions').children].forEach((b,i)=>{
+    const active=i<2?i===selected:slide.actions[i][1].ghost===ghostYear;
+    b.setAttribute('aria-pressed',String(active));
+  });
+  $('h1').textContent=slide.title;
+  $('#lead').textContent=ghostYear===1781?slide.lead:ghostYear===1429?
+    'Tak mógł wyglądać gotycki ratusz w roku pierwszej wzmianki. Na bruku widać zarys budynku i fundament wieży.':
+    'Dziś wokół Syrenki rozciąga się otwarty plac. Jak daleko od pomnika sięgałyby ściany ratusza?';
+  date(2026);
+  credit(slide,{epoch:2026,ghost:ghostYear});
+  const cmd={epoch:2026,ghost:ghostYear,instant:true,interactive:true,ui:false,labels:false,orbit:auto};
+  if(choice.cam||entering)Object.assign(cmd,view,{level:'out',duration:entering?4:5.5});
+  send(cmd);
+  if(auto)timer=setTimeout(()=>showGhost(1,false),16000);
+}
+function showScene(index,entering=false){
+  const slide=slides[current];
+  if(slide.kind==='ghost')return showGhost(index,entering);
+  selected=index;
+  const scene=slide.actions?slide.actions[index][1]:slide.view;
+  const text=slide.texts?.[index];
+  $('h1').innerHTML=text?text[0]:slide.title;
+  $('#lead').textContent=text?text[1]:slide.lead||'';
+  [...$('#actions').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  date(scene.epoch);
+  credit(slide,scene);
+  // Przy porównywaniu epok zachowujemy bieżący obrót i powiększenie.
+  const keep=!entering&&slide.actions&&!slide.texts&&!scene.level&&!scene.overview&&slide.view.level==null;
+  const cmd={ui:false,labels:false,level:'out',orbit:!slide.actions,interactive:!!slide.actions,instant:true,...scene};
+  if(keep){
+    cmd.instant=false;
+    if(!pending?.overview&&ready){delete cmd.cam;delete cmd.tgt;cmd.keepCamera=true;}
+    else Object.assign(cmd,{cam:slide.view.cam,tgt:slide.view.tgt});
+  }
+  send(cmd);
+}
+function tourStep(){
+  const y=years[frame];
+  date(y);credit(slides[current],{epoch:y});
+  $('h1').textContent=chapters[frame];
+  $('#chapter').textContent='Podróż przez Rynek · '+pad(frame+1)+' / 16';
+  if(frame===0)send({ui:false,labels:false,level:'out',orbit:true,interactive:false,instant:true,...slides[current].view});
+  else send({epoch:y,instant:true,orbit:true});
+  if(!paused)timer=setTimeout(()=>{
+    if(frame+1<years.length){frame++;tourStep();}
+    else{paused=true;send({orbit:false});$('#actions button').textContent='Powtórz';}
+  },3000);
+}
+function startTour(){
+  frame=0;paused=false;
+  const b=button('Pauza',()=>{
+    clearTimeout(timer);
+    if(paused){
+      if(frame===years.length-1)frame=0;
+      paused=false;b.textContent='Pauza';tourStep();
+    }else{
+      paused=true;b.textContent=frame===years.length-1?'Powtórz':'Wznów';send({orbit:false});
+    }
+  });
+  tourStep();
+  b.removeAttribute('aria-pressed');
+}
+function go(i){
+  if(i<0||i>=slides.length||i===current)return;
+  clearTimeout(timer);current=i;
+  const s=slides[i];
+  for(const name of ['cover','ghost','tour'])document.body.classList.toggle(name,s.kind===name);
+  document.body.classList.toggle('live',!!s.actions);
+  model.tabIndex=s.actions?0:-1;
+  if(s.kind==='ghost')ghostYear=1781;
+  $('#chapter').textContent=s.part;
+  $('#extra').innerHTML=s.extra||'';
+  $('#actions').replaceChildren();
+  if(s.actions)s.actions.forEach(([label],n)=>button(label,()=>showScene(n)));
+  if(s.kind==='tour')startTour();else showScene(0,true);
+  if(!veil.hidden)renderDescription();
+  if(!reduced&&$('main').animate)$('main').animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:570,easing:'ease-out'});
+  $('#progress').style.width=(i+1)/slides.length*100+'%';
+  $('#counter').textContent=pad(i+1)+' / '+slides.length;
+  $('#prev').disabled=i===0;$('#next').disabled=i===slides.length-1;
+}
+const description1944='Sierpień 1944 roku, trwa Powstanie Warszawskie. Pokazujemy powstańców za barykadą i w oknach zniszczonych kamienic oraz niemieckich żołnierzy z czołgami na placu. Mówimy uczciwie: nasze źródła nie opisują przebiegu walk na samym Rynku, więc ta scena jest umowna (DO SPRAWDZENIA).\nPewne jest to, co znamy ze źródeł: Rynek ucierpiał od bomb już we wrześniu 1939 roku, a po upadku Powstania Niemcy systematycznie wysadzali Stare Miasto. Wygląd ruin w czasie walk to nasze uproszczenie.';
+// Rozróżniamy podstawę opisu od umownych szczegółów pokazanego kadru.
+function renderDescription(){
+  const s=slides[current],tour=s.kind==='tour';
+  const war=!tour&&pending.epoch===1944;
+  const cert=war?'hip':s.cert||'src';
+  const evidence=war?'Hipoteza · Źródła dotyczą wyłącznie zniszczeń.':
+    ({hip:'Hipoteza · szczegóły rekonstrukcji',prob:'Prawdopodobne · wniosek z przesłanek',src:'Źródła · podstawa opisu'})[cert];
+  $('#descPart').textContent=s.part;
+  $('#descTitle').textContent=war?'Sierpień 1944 · scena umowna':tour?'Przemiany Rynku':s.title.replace('<br>',' ');
+  const text=war?description1944:s.description;
+  $('#prose').innerHTML=text.split('\n').map(p=>'<p>'+p+'</p>').join('');
+  $('#evidence').style.setProperty('--dot','var(--c-'+cert+')');
+  $('#evidence').textContent=evidence;
+  $('#sources').innerHTML=[...(war?'CE':s.refs+(s.more||''))].map(k=>'<li>'+refs[k]+'</li>').join('');
+  description.scrollTop=0;
+}
+function toggleDescription(){
+  veil.hidden=!veil.hidden;
+  $('#descBtn').setAttribute('aria-pressed',String(!veil.hidden));
+  for(const el of document.querySelectorAll('#stage,main'))el.inert=!veil.hidden;
+  if(veil.hidden)$('#descBtn').focus({preventScroll:true});
+  else{renderDescription();description.focus({preventScroll:true});}
+}
+veil.onclick=e=>{if(e.target===veil)toggleDescription();};
+async function fullscreen(){
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{
+    status('Pełny ekran niedostępny w tym oknie');
+    setTimeout(()=>{if(ready)status('');else date(pending.epoch??years[frame]);},2800);
+  }
+}
+function key(k){
+  switch(k.toLowerCase()){
+    case 'arrowright':case 'arrowdown':case 'pagedown':case ' ':go(current+1);break;
+    case 'arrowleft':case 'arrowup':case 'pageup':go(current-1);break;
+    case 'home':go(0);break;
+    case 'end':go(slides.length-1);break;
+    case 'o':case 'n':toggleDescription();break;
+    case 'escape':if(veil.hidden)return false;toggleDescription();break;
+    case 'f':fullscreen();break;
+    default:return false;
+  }
+  return true;
+}
+addEventListener('keydown',e=>{
+  if(e.repeat&&['o','n','f'].includes(e.key.toLowerCase()))return;
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(key(e.key))e.preventDefault();
+});
+$('#prev').onclick=()=>go(current-1);
+$('#next').onclick=()=>go(current+1);
+$('#full').onclick=fullscreen;
+$('#descBtn').onclick=toggleDescription;
+function unavailable(){
+  if(ready)return;
+  failed=true;date(pending.epoch??years[frame]);
+}
+addEventListener('message',e=>{
+  if(e.source!==model.contentWindow||e.data?.ratusz!==true)return;
+  if(e.data.ready&&!ready){
+    ready=true;document.body.classList.add('ready');status('');
+    if(slides[current].kind==='tour'){
+      clearTimeout(timer);$('#actions').replaceChildren();startTour();
+    }else showScene(selected,true);
+  }else if(e.data.manualCamera&&slides[current].kind==='ghost')clearTimeout(timer);
+  else if(e.data.unavailable)unavailable();
+  else if(typeof e.data.key==='string')key(e.data.key);
+});
+go(0);
+setTimeout(unavailable,12000);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+*.blend
+*.blend1
+*.mp4
+__pycache__/
+backup_*/
+test_klatki/
+.surge/
+CNAME
+.DS_Store
+Thumbs.db
+.playwright-mcp/

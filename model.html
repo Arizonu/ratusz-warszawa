@@ -1,0 +1,2689 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ratusz Starej Warszawy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Układ: scena 3D na całym ekranie, oś czasu jako pasek u góry, karta epoki jako „karta archiwalna” w lewym dolnym rogu */
+:root{
+  --ink:#171b21;        /* tło, noc nad Rynkiem */
+  --panel:#20262e;      /* karty */
+  --panel-2:#2a313b;
+  --line:#3a4350;
+  --fg:#ece6da;         /* tekst, kolor zaprawy */
+  --muted:#a9a397;
+  --brick:#c65a3e;      /* akcent: cegła gotycka */
+  --brick-2:#e08566;
+  --c-src:#77b8a4;      /* potwierdzone w źródle */
+  --c-prob:#ddb057;     /* prawdopodobne / analogia */
+  --c-hip:#ae95dc;      /* hipoteza rekonstrukcji */
+  --display:"Alegreya SC", "Iowan Old Style", Georgia, serif;
+  --body:"Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,transparent 58%,rgba(12,14,18,.36) 100%)}
+
+/* Pasek osi czasu */
+#bar{position:fixed;left:0;right:0;top:0;z-index:5;
+  padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:linear-gradient(var(--ink) 55%, color-mix(in srgb,var(--ink) 0%,transparent));
+  display:flex;flex-direction:column;gap:8px}
+.brandrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--display);font-size:20px;letter-spacing:.02em;margin:0;line-height:1.1;text-wrap:balance}
+.brand small{display:block;font-family:var(--body);font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.spacer{flex:1}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button{font:inherit;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;line-height:1.2}
+button:hover{border-color:var(--brick-2)}
+button:focus-visible{outline:2px solid var(--brick-2);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--brick);border-color:var(--brick);color:#fff}
+.lbl{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+input[type=range]{accent-color:var(--brick);width:90px}
+
+.timeline{display:flex;align-items:stretch;gap:8px;min-width:0}
+.tl-scroll{flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin;scroll-snap-type:x proximity}
+.ticks{position:relative;display:flex;min-width:max-content;gap:0;padding:4px 0 2px}
+.ticks::before{content:"";position:absolute;left:0;right:0;top:19px;height:2px;background:var(--line)}
+.fill{position:absolute;left:0;top:19px;height:2px;background:var(--brick);transition:width .4s}
+.tick{position:relative;scroll-snap-align:center;background:none;border:0;border-radius:4px;padding:0 9px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:64px;color:var(--muted)}
+.tick .dot{width:12px;height:12px;border-radius:50%;background:var(--ink);border:2px solid var(--line);margin-top:9px;position:relative;z-index:1}
+.tick .y{font-family:var(--display);font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums}
+.tick .t{font-size:11px;white-space:nowrap}
+.tick.done .dot{border-color:var(--brick)}
+.tick.on .dot{background:var(--brick);border-color:var(--brick-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--brick) 30%,transparent)}
+.tick.on .t{color:var(--fg)}
+.tick:hover{border:0}
+.navbtn{align-self:center}
+
+/* Dotyk (iPad, telefon): bez powiększania podwójnym stuknięciem, bez zaznaczania tekstu przycisków, większe cele */
+button,#bar,#view{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+@media (pointer:coarse){button{min-height:40px;padding:8px 12px}.navbtn{min-width:40px}.tick{min-width:72px}}
+@media (hover:none){button:hover{border-color:var(--line)}button[aria-pressed="true"]:hover{border-color:var(--brick)}}
+#card .cardhead{display:flex;align-items:flex-start;gap:10px}
+#card .cardhead>div{flex:1;min-width:0}
+#card .fold{flex:none;padding:4px 10px;font-size:13px}
+#card.min{width:auto;max-width:min(380px,calc(100vw - 32px))}
+#card.min .body{display:none}
+#card.min h2{margin-bottom:0}
+
+/* Karta epoki */
+#card{position:fixed;z-index:4;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+  width:min(380px,calc(100vw - 32px));max-height:min(56vh,560px);overflow:auto;
+  background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:10px;padding:16px 18px;
+  box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#card .yr{font-family:var(--display);font-size:34px;line-height:1;color:var(--brick-2);font-variant-numeric:tabular-nums}
+#card h2{font-family:var(--display);font-size:21px;margin:4px 0 8px;line-height:1.15;text-wrap:balance}
+#card p{margin:0 0 10px;max-width:62ch}
+#card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+#card li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;font-size:14px}
+#card li .ref{grid-column:2;font-size:12px;color:var(--muted);margin-top:-4px}
+.chip{display:inline-block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px;border:1px solid currentColor;white-space:nowrap;line-height:1.3;margin-top:2px}
+.chip.src{color:var(--c-src)}.chip.prob{color:var(--c-prob)}.chip.hip{color:var(--c-hip)}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);align-items:center}
+.cardtabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--muted);border-left:2px solid var(--brick);padding-left:8px;margin:8px 0}
+
+/* Sterowanie widokiem */
+#view{position:fixed;z-index:4;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+  display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#view .grp{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:8px;padding:8px}
+
+/* Etykiety 3D */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3}
+.tag{position:absolute;transform:translate(-50%,-100%);background:color-mix(in srgb,var(--ink) 82%,transparent);border:1px solid var(--line);border-radius:4px;padding:2px 7px;font-size:12px;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tag::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:8px;background:var(--muted)}
+.tag i{width:7px;height:7px;border-radius:50%;display:inline-block}
+
+/* Koncepcja */
+#concept{position:fixed;inset:0;z-index:10;background:rgba(10,12,15,.72);display:flex;justify-content:center;align-items:flex-start;overflow:auto;
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#concept .doc{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:760px;width:100%;padding:24px 28px;min-width:0}
+#concept h2{font-family:var(--display);font-size:28px;margin:0 0 4px;text-wrap:balance}
+#concept h3{font-family:var(--display);font-size:19px;margin:22px 0 6px;color:var(--brick-2)}
+#concept p,#concept li{max-width:66ch}
+#concept ol,#concept ul{padding-left:20px;margin:0;display:flex;flex-direction:column;gap:5px}
+#concept .close{float:right}
+#concept a{color:var(--brick-2)}
+
+[hidden]{display:none!important}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:18px;color:var(--muted);z-index:2}
+
+@media (max-width:720px){
+  .brand{font-size:17px}
+  #card{max-height:38vh;padding:12px 14px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px)}
+  #card .yr{font-size:26px}
+  #view{left:max(16px,env(safe-area-inset-left,0px));align-items:stretch}
+  #view .grp{justify-content:flex-start;padding:6px}
+  #view .grp.sec{display:none}
+  .hide-sm{display:none}
+}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+body.cinema #bar,body.cinema #view,body.cinema #card,body.cinema #concept{display:none}
+body.cinema .tag{font-size:clamp(14px,1.35vw,22px);max-width:42vw;white-space:normal}
+.trace{position:absolute;width:25%;left:5%;top:var(--y);transform:translateY(-50%);
+  font-size:clamp(13px,1.24vw,22px);line-height:1.15;color:var(--c-src)}
+.trace.right{left:73%;width:23%}
+.trace span{display:block;position:relative;background:#101b22ed;padding:.48em .76em;border-left:3px solid}
+.trace b{display:block;font-weight:500;color:#fff3dc;margin-top:.18em}
+.trace i{position:absolute;left:100%;top:50%;height:1.5px;background:currentColor;transform-origin:left center;box-shadow:0 1px 3px #000b}
+.trace.right i{left:0}
+.trace i::after{content:"";position:absolute;right:-3px;top:-3px;width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 6px currentColor}
+@media(max-aspect-ratio:1/1){
+  .trace,.trace.right{left:4%;width:92%;top:var(--row);font-size:clamp(11px,2.65vw,17px)}
+  .trace span{padding:.32em .48em}
+  .trace b{display:inline;margin-left:.45em}
+  .trace i{display:none}
+}
+</style>
+
+<div id="loading">Wczytuję Rynek Starego Miasta…</div>
+<div id="stage"></div>
+<div id="labels"></div>
+
+<header id="bar">
+  <div class="brandrow">
+    <h1 class="brand">Ratusz Starej Warszawy<small>Rynek Starego Miasta · ok. 1300–dziś</small></h1>
+    <div class="spacer"></div>
+    <div class="ctl">
+      <button id="play" type="button" aria-pressed="false" title="Przejdź automatycznie przez wszystkie epoki">▶ Odtwórz dzieje</button>
+      <button id="anim" type="button" aria-pressed="true" title="Cegły i bryły spadają z góry i składają budynek">Animacja cegieł</button>
+      <span class="lbl hide-sm">Tempo</span><input id="speed" class="hide-sm" type="range" min="0.4" max="2.5" step="0.1" value="1" aria-label="Tempo animacji">
+      <button id="openConcept" type="button">Koncepcja i źródła</button>
+    </div>
+  </div>
+  <div class="timeline">
+    <button class="navbtn" id="prev" type="button" aria-label="Poprzednia epoka">‹</button>
+    <div class="tl-scroll" id="tlScroll"><div class="ticks" id="ticks"><div class="fill" id="fill"></div></div></div>
+    <button class="navbtn" id="next" type="button" aria-label="Następna epoka">›</button>
+  </div>
+</header>
+
+<aside id="card" aria-live="polite"></aside>
+
+<div id="view">
+  <div class="grp sec">
+    <button id="lblBtn" type="button" aria-pressed="true">Opisy</button>
+    <button id="resetCam" type="button">Widok ogólny</button>
+    <button id="oldTown" type="button" hidden title="Widok z góry: Rynek, Archikatedra, Zamek Królewski, Kolumna Zygmunta i Barbakan">Cała Starówka</button>
+    <button id="qBtn" type="button" aria-pressed="true" title="Wysoka: ostrzejszy obraz i cienie. Szybka: płynniej na słabszym sprzęcie.">Grafika: wysoka</button>
+  </div>
+  <div class="grp">
+    <span class="lbl" style="align-self:center">Ratusz</span>
+    <button type="button" class="lv" data-lv="out" aria-pressed="true">Z zewnątrz</button>
+    <button type="button" class="lv" data-lv="pietro" aria-pressed="false">Piętro</button>
+    <button type="button" class="lv" data-lv="parter" aria-pressed="false">Parter</button>
+    <button type="button" class="lv" data-lv="piwnica" aria-pressed="false">Piwnica</button>
+  </div>
+</div>
+
+<div id="concept" hidden>
+  <div class="doc" role="dialog" aria-labelledby="cTitle">
+    <button class="close" id="closeConcept" type="button">Zamknij</button>
+    <h2 id="cTitle">Koncepcja: Ratusz, którego nie ma</h2>
+    <p class="lbl">Dziedzictwo kulturowe i narzędzia cyfrowe · projekt</p>
+
+    <h3>Problem</h3>
+    <p>Przez prawie czterysta lat środek Rynku Starego Miasta zajmował ratusz: siedziba rady, sądu, kramy, szynk w piwnicy i miejsce publicznych egzekucji. W 1817 r. budynek rozebrano, a w 1944 r. zniszczono całe otoczenie. Dzisiejszy odwiedzający widzi pusty plac otoczony odbudowanymi kamienicami i nie ma jak zobaczyć, że to był plac wokół budynku, a nie plac sam w sobie.</p>
+
+    <h3>Cel</h3>
+    <p>Przywrócić kontekst przestrzenny i społeczny Rynku: pokazać, jak ratusz zmieniał się razem z otoczeniem, jak ciasno było na placu po 1701 r., i co działo się wewnątrz. Odbiorca ma zrozumieć, dlaczego plac wygląda dziś tak, jak wygląda.</p>
+
+    <h3>Jak działa rozwiązanie</h3>
+    <ul>
+      <li><b>Oś czasu u góry.</b> Każdy punkt to udokumentowana zmiana: lokacja, wzmianka 1429, przebudowy 1580 i 1620–1621, kramy 1701, pożar 1749, postać barokowa z rysunku Walla (1764), przebudowa 1781, insurekcja, rozbiórka 1817, zniszczenie 1944, odbudowa 1948–1953.</li>
+      <li><b>Animacja z cegieł.</b> Przy zmianie epoki nowe części spadają z góry i składają się warstwa po warstwie, a znikające części rozpadają się. Budowa i burzenie stają się widocznym procesem, a nie podmianą obrazka. Ściany gotyckie układane są wątkiem gotyckim (wozówka–główka), z ciemniejszymi główkami z zendrówki.</li>
+      <li><b>Wnętrze.</b> Przekroje piwnicy, parteru i piętra z funkcjami pomieszczeń.</li>
+      <li><b>Stopnie pewności.</b> Każdy element ma oznaczenie: <span class="chip src">źródło</span> potwierdzone w źródle, <span class="chip prob">prawdopodobne</span> wynika z analogii lub źródło podaje to z wahaniem, <span class="chip hip">hipoteza</span> jest decyzją rekonstruktora. To najważniejsza część koncepcji: model nie udaje pewności, której nie ma.</li>
+    </ul>
+
+    <h3>Dlaczego narzędzie cyfrowe, a nie plansza</h3>
+    <p>Plansza pokazuje jeden stan. Tutaj odbiorca porównuje stany, obraca plac, wchodzi do wnętrza i widzi, które elementy są pewne, a które dopowiedziane. Animacja cegieł nie jest ozdobą: kolejność spadania odpowiada kolejności budowy (od fundamentów w górę), a rozpad oddaje pożary 1607 i 1749 oraz rozbiórkę 1817.</p>
+
+    <h3>Odbiorcy i zastosowanie</h3>
+    <ul>
+      <li>Uczniowie i studenci: lekcja historii miasta i architektury.</li>
+      <li>Turyści na Rynku: wersja na telefon z kodem QR w miejscu dawnego ratusza (kolejny etap: AR, nakładka na widok z kamery).</li>
+      <li>Muzeum Warszawy: stanowisko przy ekspozycji o dziejach Rynku.</li>
+    </ul>
+
+    <h3>Źródła wykorzystane w prototypie</h3>
+    <ol>
+      <li>J. S. Bystroń, <i>Warszawa</i>, PIW, Warszawa 1977, s. 25 (piwnica ratuszowa, piwo wareckie i piątkowskie), s. 179 (likwidacja ratusza, topole).</li>
+      <li>A. Zahorski, <i>Warszawa w powstaniu kościuszkowskim</i>, Wiedza Powszechna, Warszawa 1967, s. 122 (egzekucja 9 V 1794).</li>
+      <li>K. Zienkowska, <i>Stanisław August Poniatowski</i>, Ossolineum, Wrocław 2004, s. 410.</li>
+      <li>A. Pawlikowska-Piechotka, A. Tryzno, „Innovative Local Community Partnership and Sustainable Urban Tourism – The Old Town in Warsaw”, <i>Ekonomiczne Problemy Turystyki</i> 31 (2015), s. 139–158, doi:10.18276/ept.2015.3.31-08 (ratusz sprzed 1429, rozbiórka 1817).</li>
+      <li>A. Ciborowski, <i>Warszawa – o zniszczeniu i odbudowie miasta</i>, Interpress, Warszawa 1969 (zniszczenia 1944, odbudowa).</li>
+      <li>J. P. Norblin, przedstawienie egzekucji targowiczan na Rynku Starego Miasta 9 V 1794, z ratuszem po lewej stronie (źródło ikonograficzne).</li>
+      <li>UNESCO, <i>Historic Centre of Warsaw</i>, lista światowego dziedzictwa nr 30 (wpis 1980).</li>
+      <li>S. Żaryn, „Ratusz staromiejski”, <i>Ochrona Zabytków</i> 6 (1953), nr 2–3 (21–22), s. 107–114 (dzieje budowlane, wieża, hełmy, kramy, pożar 1749, rozbiórka 1817; oparte na aktach AGAD).</li>
+      <li>W. Pela, „Badania archeologiczne na Rynku Starego Miasta w Warszawie w latach 1952–1999”, <i>Almanach Muzealny</i> 3 (2001), s. 27–44 (fundament wieży odsłonięty w 1999 r., kuna, studnie, wodociąg).</li>
+      <li>K. Zwierz, „Zapomnienie i uznanie. Zmienne losy Rynku i dzielnicy staromiejskiej w Warszawie na tle procesów modernizacyjnych do 1939 roku”, <i>Almanach Muzealny</i> 8 (2014), s. 117–150 (funkcje ratusza, pręgierz i kuna, czarna procesja, targowisko, losy Syrenki).</li>
+      <li>Fotopolska.eu, „Ratusz Staromiejski”: zestaw ikonografii (J. G. Feyge 1701, J. P. Norblin 1794, Z. Vogel, ilustracja z encyklopedii Glogera, makiety z 1938 i 1955 r.).</li>
+      <li>Hasła „Ratusz Starego Miasta w Warszawie” (Wikipedia PL) i „Old Town Market Place, Warsaw”, „Old Warsaw Town Hall” (Wikipedia EN): użyte jako punkt wyjścia i przewodnik po literaturze, nie jako źródło końcowe.</li>
+    </ol>
+
+    <h3>Do kwerendy w kolejnym etapie</h3>
+    <ul>
+      <li>Archiwum Główne Akt Dawnych: księgi miejskie Starej Warszawy (rachunki ratuszowe, inwentarze pomieszczeń) — to one mogą potwierdzić lub obalić układ wnętrz, który teraz jest hipotezą.</li>
+      <li>Muzeum Warszawy: zbiory ikonograficzne Rynku sprzed 1817 r. (widoki, rysunki, plany XVIII w., m.in. plan Tirregaille’a z 1762 r.), z których można odczytać bryłę ratusza i kramów.</li>
+      <li>Badania archeologiczne (Pela 2001) dały rzut fundamentu wieży, ale ratusz rozebrano tak dokładnie, że reszty fundamentów nie znaleziono. Wielkość skarp narożnych pozostaje nieznana.</li>
+      <li>Projekt przebudowy z czasów stanisławowskich w AGAD (plany parteru i piętra, Żaryn 1953, ryc. 131–132): może zastąpić hipotetyczny układ wnętrz i wyjaśnić, jak wieża łączyła się z ryzalitami.</li>
+      <li>Wysokość wieży i kształt hełmów: do ustalenia z ikonografii (panorama Mellicha ok. 1620, widok pauliński 1662, rysunek Walla 1764, widok Vogla); w modelu są przybliżone.</li>
+      <li>Daty do sprawdzenia: przywilej na szynk piwa (1478 u Żaryna, 1476 u Peli) i noc egzekucji targowiczan (9 V albo z 9 na 10 V 1794).</li>
+    </ul>
+
+    <h3>Ograniczenia prototypu</h3>
+    <p>Kamienice są uproszczonymi bryłami, a ich liczba na każdej pierzei jest przybliżona. Cegły są w modelu ok. 2 razy większe od prawdziwych (cegła gotycka ma ok. 28 × 13 × 9 cm), żeby scena działała płynnie w przeglądarce. Funkcje ratusza (sala rady, skarbiec, archiwum, izba straży, więzienie w piwnicach, od 1706 r. sąd ławniczy) potwierdzają źródła, ale rozmieszczenie pomieszczeń poza piwnicą to hipoteza.</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- Dane: epoki ---------------- */
+const SRC = {
+  wikiPL:'Wikipedia PL, „Ratusz Starego Miasta w Warszawie”, rok DO SPRAWDZENIA',
+  wikiEN:'Wikipedia EN, „Old Town Market Place, Warsaw”, rok DO SPRAWDZENIA',
+  bys25:'Bystroń, Warszawa (1977), s. 25',
+  bys179:'Bystroń, Warszawa (1977), s. 179',
+  pp:'Pawlikowska-Piechotka, Tryzno (2015), tytuł DO SPRAWDZENIA',
+  zah:'Zahorski (1967), s. 122; Zienkowska (2004), s. 410, tytuły DO SPRAWDZENIA',
+  nor:'Norblin, egzekucja targowiczan 9 V 1794 (ikonografia)',
+  cib:'Ciborowski, Warszawa (1969)',
+  unesco:'UNESCO, Historic Centre of Warsaw, nr 30, rok publikacji DO SPRAWDZENIA',
+  /* źródła dodane 17.12.2026 (numery stron do sprawdzenia w PDF) */
+  zar:'Żaryn, „Ratusz staromiejski”, Ochrona Zabytków 6 (1953), s. 107–114',
+  pela:'Pela, „Badania archeologiczne na Rynku…”, Almanach Muzealny 3 (2001), s. 27–44',
+  zw:'Zwierz, „Zapomnienie i uznanie…”, Almanach Muzealny 8 (2014), s. 117–150',
+  foto:'fotopolska.eu, „Ratusz Staromiejski” (zestaw ikonografii), rok DO SPRAWDZENIA'
+};
+const EPOCHS = [
+ {y:1300,lab:'ok. 1300',t:'Lokacja',title:'Lokacja miasta i wytyczenie Rynku',
+  text:'Rynek wytyczono przy lokacji miasta, według Żaryna niedługo po 1300 r., jako plac ok. 90 × 73 m. Ratusza jeszcze nie ma: wójt sądził z ławnikami, a rada miejska pojawia się w źródłach dopiero w 1376 r. Najstarsze warstwy pod Rynkiem to śmieci targowe: wióry, ścinki skór, kości i skorupy. Plac nie był brukowany.',
+  items:[['src','Plac ok. 90 × 73 m',SRC.wikiEN+'; '+SRC.zar],['prob','Lokacja niedługo po 1300 r.',SRC.zar+' (wniosek z dat 1321 i 1339)'],['src','Plac nieutwardzony, warstwy odpadów targowych z XIV–XV w.',SRC.pela],['hip','Drewniane domy i kramy, ich wygląd i rozmieszczenie','rekonstrukcja na podstawie typowej zabudowy miast lokacyjnych']]},
+ {y:1429,lab:'1429',t:'Gotyk',title:'Gotycki ratusz: pierwsza wzmianka',
+  text:'13 listopada 1429 r. księgi ławnicze notują interesantów, którzy przyszli „do panów rajców na ratusz” Starej Warszawy. Według Żaryna ratusz miał budynek ok. 13 × 15 m z gotyckim szczytem, zapewne schodkowym, i małą wieżę od północnego zachodu. W 1478 r. książę pozwolił szynkować piwo wareckie tylko w jednej piwnicy, pod ratuszem: to dowód, że budynek był murowany.',
+  items:[['src','Pierwsza wzmianka 13 XI 1429; rada miejska od 1376',SRC.zar],['src','Budynek ok. 13 × 15 m',SRC.zar+'; '+SRC.pp],['src','Szynk piwa wareckiego w piwnicy pod ratuszem (1478 lub 1476, DO SPRAWDZENIA)',SRC.zar+'; '+SRC.bys25+'. Pela (2001) podaje rok 1476: DO SPRAWDZENIA'],['prob','Wieża od północnego zachodu (w modelu: od Strony Dekerta)',SRC.zar+' (z analizy planów); '+SRC.pela],['src','Fundament wieży: 5,8 m (wsch.–zach.) × 3,6–3,8 m (pn.–pd.), od południa styka się z ratuszem',SRC.pela+' (wykop pod Syrenkę, 1999)'],['hip','Szczyt schodkowy',SRC.zar+' („zapewne schodkowy”); W. Szaniawska proponowała inną genezę budynku (Pela 2001, przyp. 2)'],['prob','Mur ceglany w wątku gotyckim z zendrówką','Analogia do gotyku mazowieckiego. Źródło DO SPRAWDZENIA'],['hip','Zakończenie wieży i rozkład okien','widoki sprzed końca XVI w. nie pokazują wieży']]},
+ {y:1580,lab:'1580',t:'Manieryzm',title:'Zegar z lancknechtami i przebudowa de Ralii',
+  text:'Wieża stała już wcześniej: w 1545 r. mistrz Paweł z Przemyśla zawiesił na niej nowy zegar z trzema żelaznymi „lancknechtami”, jednym z halabardą i dwoma z młotami. W 1580 r. miasto zawarło umowę z muratorem Antonim de Ralią na budowę wieży z więzieniem w podziemiu. Z tym etapem wiąże się też powstanie czterech cylindrycznych skarp w narożach. Jak wyglądało wtedy zakończenie wieży, nie wiadomo.',
+  items:[['src','Zegar z trzema żelaznymi lancknechtami (1545) i starszy zegar ratuszowy',SRC.zar],['src','Umowa z Antonim de Ralią: wieża z więzieniem w podziemiu (1580)',SRC.zar],['prob','Cztery cylindryczne skarpy w narożach',SRC.wikiPL+' · '+SRC.zar+'. Okrągłe skarpy to miejscowa tradycja (Piaseczno, Serock, Szydłowiec), narożniki odczytane z planu, nie z widoku'],['hip','Spiczaste zakończenie wieży 1580–1620','kształt nieznany, umowny'],['hip','Wysokość wieży (ok. 26 m do korony murów)','do weryfikacji w ikonografii']]},
+ {y:1607,lab:'1607',t:'Pożar',title:'Wielki pożar i nowe kamienice',
+  text:'Pożar w 1607 r. wybuchł między kramami i strawił 22 kamienice rynkowe. Odbudowano je w stylu późnego renesansu, z attykami zasłaniającymi dachy. Ten typ kamienicy odtworzono po 1945 r. Nie wiadomo, jak bardzo ucierpiał wtedy ratusz.',
+  items:[['src','Pożar 1607: 22 kamienice rynkowe, ogień zaczął się między kramami',SRC.zar+'; '+SRC.zw],['src','Odbudowa w stylu późnorenesansowym',SRC.wikiEN],['hip','Zakres zniszczeń ratusza','źródła milczą (Żaryn)'],['hip','Kolory elewacji i podziały okien','uproszczenie modelu']]},
+ {y:1621,lab:'1621',t:'Renesans',title:'Hełm baniasty z gankiem (1620–1621)',
+  text:'W latach 1620–1621 przebudowano ratusz i wieżę. Włoscy murarze otynkowali wieżę, umieszczono na niej cztery smocze głowy i miedziane rynny, a zwieńczył ją baniasty hełm z gankiem, widoczny na widokach Warszawy od 1621 do 1662 r. 27 listopada 1620 r. na Rynku publicznie torturowano Michała Piekarskiego, który usiłował zabić Zygmunta III. W 1643 r. Adam Jarzębski opisał świetny wygląd ratusza i Rynek pełen bud i kramów, a w czasie sejmów także kuchni magnackich kucharzy. Na północnej części placu stały pręgierz i kuna.',
+  items:[['src','Przebudowa 1620–1621: tynk wieży, cztery smocze głowy, miedziane rynny',SRC.zar],['src','Hełm baniasty z gankiem w ikonografii 1621–1662',SRC.zar+' (panorama Mellicha ok. 1620, widok pauliński 1662)'],['prob','Attyka nad murami ratusza',SRC.zar+'. Barokowy ratusz był już „pozbawiony attyki”, więc wcześniej ją miał'],['src','Pręgierz i kuna przy dzisiejszej Stronie Dekerta, opisane przez Jarzębskiego (1643)',SRC.zw+', przyp. 25'],['prob','Miejsce kuny w modelu: fundament znaleziony w 1953 r. (16 m od Strony Barssa, 12,5 m od Strony Dekerta)',SRC.pela+', przyp. 10'],['src','Egzekucja Michała Piekarskiego, 27 XI 1620',SRC.zw+', przyp. 24'],['hip','Kształt hełmu i rytm attyki','uproszczenie; smocze głowy nie są pokazane']]},
+ {y:1701,lab:'1701',t:'Kramy',title:'Kramy Tylmana z Gameren',
+  text:'Wokół ratusza stanął murowany, parterowy budynek kramów według projektu Tylmana z Gameren: 36 sklepów, cztery wejścia z portalami z pilastrami i trójkątnym zwieńczeniem, jednospadowy dach za attyką tralkową ze słupkami, na których stały kute latarnie. Pomiar z 1743 r. daje 34,4 × 54,8 m. Między kramami a ratuszem została wąska uliczka, a od kamienic dzieliła je ulica szerokości 18–19 m. W 1706 r. do ratusza przeniesiono z kamienicy wójtowskiej sąd ławniczy, a w 1716 r. ratusz dostał stałe oświetlenie.',
+  items:[['src','36 sklepów, 4 portale, attyka tralkowa z latarniami, okiennice',SRC.zar+'; '+SRC.zw],['src','Wymiar z 1743 r.: 57¾ × 92 łokcie = 34,4 × 54,8 m',SRC.zar],['src','Ulice 18–19 m między kramami a kamienicami',SRC.wikiPL],['src','Sąd ławniczy w ratuszu od 1706; oświetlenie ratusza od 1716',SRC.zar+'; '+SRC.zw],['prob','Podział na 36 + 39 kramów',SRC.wikiPL+'. DO SPRAWDZENIA. Za 36 sklepami przemawiają '+SRC.zar+' oraz '+SRC.zw],['hip','Wysokość budynku (ok. 4,5 m) i rytm otworów','decyzja rekonstrukcyjna']]},
+ {y:1749,lab:'1749',t:'Pożar',title:'Pożar ratusza',
+  text:'Piorun podpalił wieżę, a potem „kopułę”. Spłonęły zegar, dzwony, dach i piętro. Kupcy z trudem ratowali towary z kramów. Ratusz ocalili podkomorzy Kazimierz Poniatowski i gwardia koronna. Na scenie widać, co zostało: parter, skarpy i dolna część wieży.',
+  items:[['src','Pożar od pioruna; spłonęły wieża, zegar, dzwony, dach i piętro',SRC.zar+' (za „Kurierem Polskim” 1749, nr 672)'],['src','Ratowanie budynku przez Kazimierza Poniatowskiego i gwardię koronną',SRC.zar],['hip','Zakres zniszczeń wieży (granica ok. 18 m)','decyzja rekonstrukcyjna']]},
+ {y:1764,lab:'1764',t:'Barok',title:'Ratusz barokowy i hołd miast',
+  text:'Po pożarze odbudowano piętro i wieżę. Tę postać znamy z rysunku Walla, który przedstawia hołd miast polskich złożony Stanisławowi Augustowi po elekcji w 1764 r.: dach mansardowy bez attyki, wieża bez baniastego hełmu, z prostym drewnianym zakończeniem. Na uroczystość urządzono na Rynku „salę ogrodową” z arkadami, bramą triumfalną, tronem i ławami ustawionymi jak w amfiteatrze; dekorację zaprojektował najpewniej Szymon Bogumił Zug. Ta forma ratusza trwała do 1781 r.',
+  items:[['src','Dach mansardowy bez attyki, wieża z prostym drewnianym zakończeniem (1749–1781)',SRC.zar+' (rysunek Walla, 1764)'],['src','Dekoracja Rynku na hołd 1764 (plan w AGAD)',SRC.zar+', ryc. 130; '+SRC.pela+', il. 1'],['prob','Autor dekoracji: Szymon Bogumił Zug',SRC.zar],['hip','Proporcje dachu i zakończenia wieży','do weryfikacji na rysunku Walla'],['hip','Rozstawienie dekoracji hołdu w modelu (tron, ławy, arkady, brama)','umowne; do weryfikacji na planie z AGAD']]},
+ {y:1781,lab:'1781',t:'Klasycyzm',title:'Przebudowa wczesnoklasycystyczna',
+  text:'Projekt tej przebudowy zachował się w Archiwum Głównym Akt Dawnych. Dłuższe elewacje dostały ryzality z tympanonami, pilastry, boniowane naroża i obramienia okien. Nad bryłą góruje drewniana wieża z gałką i chorągiewką; w 1782 r. naprawiano ją po uderzeniu pioruna. Autorstwo jest sporne: Wikipedia podaje Dominika Merliniego, Żaryn i Zwierz wskazują Szymona Bogumiła Zuga. Najlepszy widok tej postaci zostawił Zygmunt Vogel. W latach 1784–1786 na budynku ratusza wisiało 14 latarń.',
+  items:[['src','Ryzality z tympanonami, pilastry, boniowane naroża (projekt w AGAD, widok Vogla)',SRC.zar+'; '+SRC.wikiPL],['src','Drewniana wieża z gałką i chorągiewką; remont po piorunie 1782',SRC.zar],['prob','Autorstwo przebudowy DO SPRAWDZENIA. Zug albo Merlini','Zug: '+SRC.zar+'; '+SRC.zw+'. Merlini: '+SRC.wikiPL+' („najprawdopodobniej”)'],['src','14 latarń na budynku ratusza (1784–1786)',SRC.zw+', przyp. 32'],['hip','Jasny tynk ryzalitów, kształt drewnianej wieży','decyzja rekonstrukcyjna'],['hip','Ryzalit tylko od południa: od północy w modelu stoi wieża','relację wieży i ryzalitów trzeba sprawdzić na projekcie z AGAD (Żaryn 1953, ryc. 131–132)']]},
+ {y:1789,lab:'1789',t:'Procesja',title:'Czarna procesja',
+  text:'2 grudnia 1789 r. 289 przedstawicieli miast w czarnych strojach przejechało karetami z ratusza na Rynku Starego Miasta na Zamek, by domagać się praw dla mieszczan. Prowadził ich prezydent Warszawy Jan Dekert. Ratusz był wtedy sercem ruchu mieszczańskiego, a po Ustawie o miastach z 1791 r., która zniosła jurydyki, na kilkanaście lat stał się jedyną siedzibą władz miejskich.',
+  items:[['src','289 przedstawicieli miast, czarne stroje, karety, prowadzi Jan Dekert',SRC.zw+', przyp. 21'],['src','Czarna procesja zbiera się na Rynku; Ustawa o miastach 1791 znosi jurydyki',SRC.zar],['hip','Liczba karet (8) i postaci (ok. 50), trasa przez róg Rynku ku Zamkowi','uproszczenie modelu']]},
+ {y:1794,lab:'1794',t:'Insurekcja',title:'Ratusz w czasie insurekcji',
+  text:'W nocy z 17 na 18 kwietnia 1794 r. wybrano tu Stanisława Mokronowskiego komendantem miasta. W maju 1794 r. (9 V lub noc z 9 na 10 V, DO SPRAWDZENIA) przed ratuszem powieszono przywódców Targowicy: Ożarowskiego, Ankwicza i Zabiełłę.',
+  items:[['src','Egzekucja przywódców Targowicy przed ratuszem',SRC.zah+'. '+SRC.zw+' podaje noc z 9 na 10 V: DO SPRAWDZENIA'],['src','Ratusz widoczny na rysunku Norblina (Muzeum Czartoryskich)',SRC.nor+'; '+SRC.foto],['hip','Dokładne miejsce i wygląd szubienic','uproszczenie']]},
+ {y:1817,lab:'1817',t:'Rozbiórka',title:'Rozbiórka ratusza',
+  text:'Magistrat przeniesiono na plac Teatralny, a stary ratusz stał się zbędny. 6 maja 1817 r. ogłoszono licytację rozbiórki, 27 lipca zaczęto burzyć. Ekipa majstra mularskiego Michała Różyckiego rozebrała ratusz razem z wagą i kramami tak dokładnie, że archeolodzy w 1999 r. znaleźli tylko ślad fundamentu wieży i kamienny bruk piwnicy. Zostały dwie studnie. Plac ogrodzono i obsadzono drzewami, a w 1818 r. postawiono na nim okrągłą szopę z panoramą, którą mieszkańcy nazwali „psią budą”.',
+  items:[['src','Licytacja 6 V 1817, początek rozbiórki 27 VII 1817, ekipa Michała Różyckiego',SRC.zar+'; '+SRC.pela],['src','Razem z ratuszem rozebrano wagę i kramy, zostały dwie studnie',SRC.zw+', przyp. 48 (za Katalogiem zabytków, 1993, s. 235)'],['src','Ogrodzony plac z drzewami (topole włoskie)',SRC.bys179+'; '+SRC.zw+' (Kurier Warszawski 1821)'],['src','Funkcje ratusza przejął pałac Jabłonowskich',SRC.wikiPL+'; '+SRC.pp],['hip','„Psia buda” (1818) nie jest pokazana w modelu','do dodania']]},
+ {y:1855,lab:'1855',t:'Syrenka',title:'Wodociąg i Syrenka Hegla',
+  text:'Gdy na Rynek doprowadzono wodociąg Henryka Marconiego, pośrodku placu ustawiono wodotrysk z Syrenką dłuta Konstantego Hegla, odlaną w cynku w fabryce Karola Mintera i posadzoną na sztucznej skale. Dwie duże studnie stały po Stronie Dekerta i Zakrzewskiego. Rynek był już placem codziennego targowiska uboższej dzielnicy; usunięto je dopiero w latach 1911–1912. W 1928 r. Syrenkę wywieziono z Rynku.',
+  items:[['src','Wodotrysk z Syrenką Hegla, odlew w cynku (fabryka Mintera), 1855',SRC.wikiPL+'; '+SRC.pela+'; '+SRC.zw],['src','Codzienne targowisko wokół Syrenki do 1911–1912',SRC.zw],['src','Przed 1855 r. na środku Rynku działało drewniane ujęcie wody',SRC.pela],['hip','Kształt basenu fontanny; przebudowa z 1912 r. nie jest pokazana','uproszczenie']]},
+ {y:1944,lab:'1944',t:'Zniszczenie',title:'Zniszczenie Starego Miasta',
+  text:'Syrenki nie ma na Rynku od 1928 r. Plac ucierpiał od bomb we wrześniu 1939 r. Po stłumieniu Powstania Warszawskiego w 1944 r. Niemcy systematycznie wysadzali Stare Miasto. Kamienice Rynku legły w gruzach.',
+  items:[['src','Bombardowania 1939 i wysadzanie po Powstaniu 1944',SRC.wikiEN+'; '+SRC.cib],['src','Syrenka usunięta z Rynku w 1928 r.',SRC.zw+', przyp. 67'],['hip','Wygląd i wysokość ruin, leje, gruz, dym i kurz','interpretacja plastyczna'],
+    ['hip','Walki powstańców z Niemcami na Rynku: rozstawienie, liczba osób, czołg i barykady','scena umowna; brak źródła w materiałach projektu, DO SPRAWDZENIA'],
+    ['hip','Wygląd, stroje i ruch postaci oraz pojazdów','Scena sierpniowa nie dokumentuje stanu Rynku po Powstaniu.']]},
+ {y:1953,lab:'1953',t:'Odbudowa',title:'Odbudowa 1948–1953',
+  text:'Kamienice odbudowano w latach 1948–1953 tak, by wyglądały jak w XVII–XVIII w. Sam Rynek służył wtedy jako plac budowy i skład materiałów. W 1952 r. archeolodzy szukali tu fundamentów ratusza, ale prace przerwano. Ratusza nie zrekonstruowano.',
+  items:[['src','Odbudowa 1948–1953, ratusza nie odtworzono',SRC.wikiEN+'; '+SRC.wikiPL],['src','Rynek jako plac budowy; wykopaliska 1952–1953',SRC.pela]]},
+ {y:2026,lab:'dziś',t:'Dziś',title:'Rynek dzisiaj',
+  text:'Historyczne Centrum Warszawy jest od 1980 r. na liście UNESCO. Pierzeje noszą imiona działaczy Sejmu Czteroletniego: Dekerta, Barssa, Kołłątaja i Zakrzewskiego. Na Stronie Dekerta mieści się Muzeum Warszawy. Syrenka wróciła na środek Rynku w 1999 r.; dziś stoi tu kopia, a oryginał jest w Muzeum Warszawy. Przy jej budowie archeolodzy odnaleźli ślad fundamentu wieży ratuszowej. Latem Rynek wypełniają ogródki kawiarniane, dorożki i spacerowicze. Wokół leżą odbudowane kwartały, Archikatedra, Zamek Królewski z Kolumną Zygmunta i Barbakan z murami. Przycisk „Cała Starówka” pokazuje je z góry.',
+  items:[['src','Wpis na listę UNESCO',SRC.unesco],['src','Nazwy pierzei, Muzeum Warszawy',SRC.wikiEN],['src','Powrót Syrenki 1999; od ok. 2010 kopia, oryginał w Muzeum Warszawy',SRC.zw+', przyp. 67'],['src','Ślad fundamentu wieży ratuszowej pod Syrenką (1999)',SRC.pela],['hip','Ogródki, latarnie, dorożki i przechodnie: typowy letni widok, rozmieszczenie umowne','uproszczenie modelu'],['prob','Archikatedra, Zamek, Kolumna Zygmunta, Barbakan i mury: bryły uproszczone, położenie przeliczone ze współrzędnych','Plan Starego Miasta. Autor i rok DO SPRAWDZENIA']]}
+];
+
+/* Ludzie na scenie: dopisek do kart epok (wydarzenie ze źródłem, wygląd ludzi: hipoteza) */
+[[1300,'prob','Targ: kupujący i sprzedawcy przy kramach',SRC.pela+'; '+SRC.zw+', przyp. 22 (jarmarki od 1461)'],
+ [1429,'prob','Targ przy kramach wokół ratusza',SRC.pela+'; '+SRC.zw+', przyp. 22'],
+ [1580,'prob','Targ przy kramach wokół ratusza',SRC.zw],
+ [1607,'prob','Targ przy kramach wokół ratusza',SRC.zw],
+ [1621,'prob','Targ i kuchnie kucharzy magnackich w czasie sejmów',SRC.zw+' (za Jarzębskim 1643, s. 71)'],
+ [1701,'prob','Kupcy przy kramach: sukno, bławaty, korzenie, wina',SRC.zw+', przyp. 23 (stan z poł. XVII w.)'],
+ [1749,'src','Kupcy wynoszą towary, gwardia koronna przy ratuszu',SRC.zar],
+ [1764,'prob','Delegaci miast na hołdzie i widzowie',SRC.zar],
+ [1789,'src','Karety i delegaci w czerni wyruszają ku Zamkowi',SRC.zw+', przyp. 21'],
+ [1794,'src','Tłum wokół szubienic (bez przedstawiania skazanych)',SRC.zah+'; '+SRC.nor],
+ [1817,'src','Robotnicy rozbierają ratusz',SRC.zar+'; '+SRC.pela],
+ [1855,'src','Codzienne targowisko wokół Syrenki',SRC.zw],
+ [1953,'src','Robotnicy odbudowy; Rynek jako plac budowy i skład materiałów',SRC.pela]
+].forEach(([y,c,txt,s])=>{const e=EPOCHS.find(e=>e.y===y);if(e)e.items.push([c,'Ludzie: '+txt,s]);});
+
+for(const e of EPOCHS){
+  if(e.y!==1944)e.items.push(['hip','Wygląd, stroje, liczba osób, rozstawienie i ruch postaci','Interpretacja plastyczna. Dzieci, psy, układ towarów i zaprzęgi są umowne.']);
+  if(e.y===1749||e.y===1817)e.items.push(['hip',e.y===1749?'Płomienie, łuna, iskry i ruch dymu':'Dym i kurz nad gruzem','Przebieg i natężenie efektów są umowne.']);
+}
+
+/* Wnętrza ratusza
+   Funkcje (skarbiec, archiwum, izba straży, więzienie w piwnicach) potwierdzają źródła,
+   ale rozmieszczenie pomieszczeń poza piwnicą pozostaje hipotezą. */
+const ROOMS = {
+  piwnica:[
+    {n:'Szynk w piwnicy',c:'src',s:SRC.zar+'; '+SRC.bys25+'. Data 1478 lub 1476 (Pela 2001) DO SPRAWDZENIA',p:[2.2,-1.2,0]},
+    {n:'Więzienie w piwnicach',c:'prob',s:'funkcja: '+SRC.zw+', przyp. 20; więzienie w podziemiu wieży: '+SRC.zar+'. Położenie: hipoteza',p:[-5,-1.2,0]}],
+  parter:[
+    {n:'Sień i przejście',c:'hip',s:'typowy program ratusza',p:[0,1.6,3]},
+    {n:'Izba sądowa (wójt i ławnicy, od 1706)',c:'prob',s:'sąd ławniczy przeniesiony do ratusza w 1706: '+SRC.zar+'. Położenie: hipoteza',p:[-4.8,1.8,0],min:1706},
+    {n:'Kancelaria, archiwum ksiąg, izba straży',c:'prob',s:'funkcje: '+SRC.zar+'; '+SRC.zw+', przyp. 20. Położenie: hipoteza',p:[4.8,1.8,-2]},
+    {n:'Wejście do wieży',c:'prob',s:'wieża od północnego zachodu: '+SRC.zar+'; '+SRC.pela,p:[0,1.8,-5.2]}],
+  pietro:[
+    {n:'Sala rady (burmistrz i rajcy)',c:'prob',s:'rada urzędowała w ratuszu: '+SRC.zar+'. Położenie: hipoteza',p:[-3.2,6.8,0]},
+    {n:'Izba prezydenta miasta',c:'prob',s:'Położenie i funkcja pomieszczenia DO SPRAWDZENIA',p:[4.4,6.8,-3]},
+    {n:'Skarbiec',c:'prob',s:'funkcja: '+SRC.zar+'; '+SRC.zw+', przyp. 20. Położenie: hipoteza',p:[4.4,6.8,3.2]}]
+};
+
+for(const k of ['parter','pietro'])for(const room of ROOMS[k])room.c='hip';
+
+/* ---------------- Three.js ---------------- */
+if(!window.THREE||!THREE.OrbitControls){if(parent!==window)parent.postMessage({ratusz:true,unavailable:true},'*'); $('#loading').textContent='Nie udało się wczytać biblioteki 3D. Odśwież stronę.'; return; }
+const stage=$('#stage');
+/* Jakość grafiki: wysoka (domyślnie) albo szybka; wybór zapamiętuje przeglądarka */
+const TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+let HIGH=true,userQ=false;
+try{const q=localStorage.getItem('ratusz-q');if(q){HIGH=q==='high';userQ=true;}}catch(e){}
+function pixelRatio(){return HIGH?Math.min(Math.max(devicePixelRatio,1.25),2):Math.min(devicePixelRatio,TOUCH?1.5:1);}
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(pixelRatio());
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=0.95;
+renderer.localClippingEnabled=true;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const MAXANI=renderer.capabilities.getMaxAnisotropy();
+
+const scene=new THREE.Scene();
+/* Niebo późnego popołudnia: gradient z poświatą słońca. To samo niebo oświetla scenę jako mapa otoczenia. */
+const SKY={top:0x5a80ab,mid:0xa2b8cb,hor:0xd6cfc3,gnd:0x3a352f,sun:0xffd7a0};
+const SUN_DIR=new THREE.Vector3(-70,92,58).normalize();
+function skyMaterial(linear){
+  const u={sd:{value:SUN_DIR},lin:{value:linear?1:0}};
+  for(const k of ['top','mid','hor','gnd','sun'])u[k]={value:new THREE.Color(SKY[k])};
+  return new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
+    vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform vec3 top,mid,hor,gnd,sun,sd;uniform float lin;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;'+
+      'vec3 c=h>=0.0?mix(mix(hor,mid,smoothstep(0.0,0.2,h)),top,smoothstep(0.2,0.9,h)):mix(hor,gnd,smoothstep(0.0,0.05,-h));'+
+      'float s=max(dot(d,sd),0.0);c+=sun*(pow(s,900.0)*2.0+pow(s,28.0)*0.25+pow(s,5.0)*0.08);'+
+      'gl_FragColor=linearToOutputTexel(vec4(pow(c,vec3(2.2)),1.0));}'});
+}
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,48,24),skyMaterial(false));
+sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
+renderer.setClearColor(SKY.hor);
+scene.fog=new THREE.Fog(SKY.hor,200,560);
+{const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();
+ es.add(new THREE.Mesh(new THREE.SphereGeometry(50,48,24),skyMaterial(true)));
+ scene.environment=pm.fromScene(es,0.04).texture;pm.dispose();}
+
+/* ---------- Tekstury proceduralne: rysowane w przeglądarce, bez plików ---------- */
+function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function mkTex(c,o){o=o||{};const t=new THREE.CanvasTexture(c);if(o.srgb!==false)t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  if(o.rep)t.repeat.set(o.rep[0],o.rep[1]);t.anisotropy=Math.min(o.aniso||4,MAXANI);return t;}
+function retex(t,rep,rot){const n=t.clone();n.repeat.set(rep[0],rep[1]);if(rot){n.center.set(0.5,0.5);n.rotation=rot;}n.needsUpdate=true;return n;}
+function css(hex,dl,a){const c=new THREE.Color(hex);if(dl)c.offsetHSL(0,0,dl);return 'rgba('+(c.r*255|0)+','+(c.g*255|0)+','+(c.b*255|0)+','+(a==null?1:a)+')';}
+const rgc=(h,r)=>'rgb('+(h|0)+','+(r|0)+',0)';
+/* Malarz rysuje naraz kolor i mapę reliefu (kanał R: wysokość, G: chropowatość) */
+function Painter(c,g){this.c=c;this.g=g;}
+Painter.prototype.fill=function(col,ht,ro,draw){
+  if(col&&this.c){this.c.fillStyle=typeof col==='function'?col(this.c):col;draw(this.c);}
+  if(ht!=null&&this.g){this.g.fillStyle=rgc(ht,ro);draw(this.g);}};
+Painter.prototype.rect=function(x,y,w,h,col,ht,ro){this.fill(col,ht,ro,c=>c.fillRect(x,y,w,h));};
+Painter.prototype.path=function(fn,col,ht,ro){this.fill(col,ht,ro,c=>{c.beginPath();fn(c);c.fill();});};
+Painter.prototype.clip=function(fn){for(const c of [this.c,this.g])if(c){c.save();c.beginPath();fn(c);c.clip();}};
+Painter.prototype.unclip=function(){for(const c of [this.c,this.g])if(c)c.restore();};
+function speckle(x,W,H,n,amp,size){for(let i=0;i<n;i++){const v=Math.random()<0.5?0:255;x.fillStyle='rgba('+v+','+v+','+v+','+(Math.random()*amp)+')';x.beginPath();x.arc(Math.random()*W,Math.random()*H,size*(0.3+Math.random()),0,7);x.fill();}}
+function bricksOn(P,x0,y0,w,h,rh,bl,base,head,r,mortar){
+  P.rect(x0,y0,w,h,mortar||'#b8ad9b',100,245);let row=0;
+  for(let y=y0;y<y0+h;y+=rh,row++){let x=x0-(row%2)*bl*0.5,k=row%2;
+    while(x<x0+w){const hd=k%2===1,L=hd?bl*0.5:bl,zend=hd&&Math.random()<0.65;
+      P.rect(x+0.8,y+0.8,L-1.6,rh-1.6,css(zend?head:base,(Math.random()-0.5)*0.12),145+r()*25,228);x+=L;k++;}}
+}
+/* lico pojedynczej cegły: zaokrąglone krawędzie, drobne pory */
+const BRICKFACE=(()=>{const W=128,H=48,c=mkCanvas(W,H),x=c.getContext('2d'),g=mkCanvas(W,H),y=g.getContext('2d');
+  x.fillStyle='#ebe6de';x.fillRect(0,0,W,H);speckle(x,W,H,220,0.14,1.6);
+  y.fillStyle=rgc(205,232);y.fillRect(0,0,W,H);
+  for(let k=0;k<6;k++){x.strokeStyle='rgba(35,18,12,'+((1-k/6)*0.26)+')';x.strokeRect(k+0.5,k+0.5,W-2*k-1,H-2*k-1);y.strokeStyle=rgc(80+k*21,242);y.strokeRect(k+0.5,k+0.5,W-2*k-1,H-2*k-1);}
+  for(let i=0;i<60;i++){y.fillStyle=rgc(160+Math.random()*30,245);y.beginPath();y.arc(Math.random()*W,Math.random()*H,0.8+Math.random()*1.6,0,7);y.fill();}
+  return {map:mkTex(c),rg:mkTex(g,{srgb:false})};})();
+/* mur ceglany (szczyty, kominy, piwnica): 256 px = 2 m */
+const BRICKWALL=(()=>{const W=256,H=256,c=mkCanvas(W,H),g=mkCanvas(W,H),P=new Painter(c.getContext('2d'),g.getContext('2d'));
+  bricksOn(P,0,0,W,H,12,36,0xd8d0c6,0x6a5a52,rng(7));speckle(P.c,W,H,400,0.06,2);
+  return {map:mkTex(c),rg:mkTex(g,{srgb:false})};})();
+/* dachówka karpiówka: 256 px = 2 m, jasna, barwiona kolorem dachu */
+const ROOF=(()=>{const W=256,H=256,c=mkCanvas(W,H),x=c.getContext('2d'),g=mkCanvas(W,H),y=g.getContext('2d');
+  x.fillStyle='#4a3c35';x.fillRect(0,0,W,H);y.fillStyle=rgc(40,250);y.fillRect(0,0,W,H);
+  const rows=8,rh=H/rows,cols=8,cw=W/cols;
+  for(let r=rows;r>=-1;r--)for(let k=-1;k<=cols;k++){
+    const x0=k*cw+(r%2?cw/2:0),y0=r*rh,l=0.8+Math.random()*0.25;
+    const shape=c2=>{c2.beginPath();c2.moveTo(x0+1.5,y0-rh*0.25);c2.lineTo(x0+cw-1.5,y0-rh*0.25);c2.lineTo(x0+cw-1.5,y0+rh*0.72);c2.quadraticCurveTo(x0+cw/2,y0+rh*1.12,x0+1.5,y0+rh*0.72);c2.closePath();};
+    const gr=x.createLinearGradient(0,y0-rh*0.25,0,y0+rh);gr.addColorStop(0,'rgb('+(120*l|0)+','+(112*l|0)+','+(106*l|0)+')');gr.addColorStop(1,'rgb('+(238*l|0)+','+(226*l|0)+','+(216*l|0)+')');
+    shape(x);x.fillStyle=gr;x.fill();
+    const gg=y.createLinearGradient(0,y0-rh*0.25,0,y0+rh);gg.addColorStop(0,rgc(70,215));gg.addColorStop(1,rgc(225,200));shape(y);y.fillStyle=gg;y.fill();
+  }
+  speckle(x,W,H,500,0.07,1.5);
+  return {map:mkTex(c),rg:mkTex(g,{srgb:false})};})();
+/* bruk z otoczaków: 512 px = 4,5 m */
+const PAVE=(()=>{const W=512,H=512,n=18,cs=W/n,c=mkCanvas(W,H),x=c.getContext('2d'),g=mkCanvas(W,H),y=g.getContext('2d');
+  x.fillStyle='#6d655b';x.fillRect(0,0,W,H);y.fillStyle=rgc(60,250);y.fillRect(0,0,W,H);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const cx=(i+0.5+(j%2)*0.5)*cs+(Math.random()-0.5)*cs*0.12,cy=(j+0.5)*cs+(Math.random()-0.5)*cs*0.12;
+    const rx=cs*(0.4+Math.random()*0.07),ry=cs*(0.38+Math.random()*0.07),rot=Math.random()*0.6-0.3,v=118+Math.random()*58,warm=Math.random()*14-4;
+    for(const [ox,oy] of [[0,0],[W,0],[-W,0],[0,H],[0,-H]]){
+      const px=cx+ox,py=cy+oy;if(px<-cs||px>W+cs||py<-cs||py>H+cs)continue;
+      const gr=x.createRadialGradient(px-rx*0.3,py-ry*0.35,1,px,py,Math.max(rx,ry));
+      gr.addColorStop(0,'rgb('+(v+28+warm|0)+','+(v+24|0)+','+(v+18-warm|0)+')');gr.addColorStop(1,'rgb('+(v-30+warm|0)+','+(v-32|0)+','+(v-36-warm|0)+')');
+      x.fillStyle=gr;x.beginPath();x.ellipse(px,py,rx,ry,rot,0,7);x.fill();
+      const gg=y.createRadialGradient(px,py,1,px,py,Math.max(rx,ry));gg.addColorStop(0,rgc(235,190));gg.addColorStop(0.7,rgc(190,205));gg.addColorStop(1,rgc(110,230));
+      y.fillStyle=gg;y.beginPath();y.ellipse(px,py,rx,ry,rot,0,7);y.fill();}
+  }
+  speckle(x,W,H,1500,0.06,1.5);
+  return {map:mkTex(c,{aniso:8}),rg:mkTex(g,{srgb:false,aniso:8})};})();
+/* tynk (ściany boczne, wnętrza, zaprawa) i deski (podłogi, kramy) */
+const PLASTER=(()=>{const W=256,H=256,c=mkCanvas(W,H),x=c.getContext('2d');x.fillStyle='#e6e1d8';x.fillRect(0,0,W,H);speckle(x,W,H,900,0.05,6);speckle(x,W,H,1200,0.05,1.2);return mkTex(c);})();
+const PLANKS=(()=>{const W=256,H=256,c=mkCanvas(W,H),x=c.getContext('2d'),ph=W/8;
+  for(let k=0;k<8;k++){const l=0.85+Math.random()*0.25;x.fillStyle='rgb('+(150*l|0)+','+(108*l|0)+','+(70*l|0)+')';x.fillRect(0,k*ph,W,ph);
+    x.strokeStyle='rgba(60,35,20,0.25)';for(let q=0;q<9;q++){x.beginPath();const yy=k*ph+2+Math.random()*(ph-4);x.moveTo(0,yy);x.bezierCurveTo(W*0.3,yy+3,W*0.6,yy-3,W,yy);x.stroke();}
+    x.fillStyle='rgba(30,18,10,0.7)';x.fillRect(0,k*ph+ph-1.5,W,1.5);x.fillRect(Math.random()*W,k*ph,1.5,ph);}
+  return mkTex(c);})();
+const sideCache={};function sideMat(color){return sideCache[color]||(sideCache[color]=new THREE.MeshStandardMaterial({color,map:PLASTER,roughness:0.95}));}
+const camera=new THREE.PerspectiveCamera(42,1,0.5,1200);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=1.48;controls.minDistance=8;controls.maxDistance=600;
+
+const HOME={pos:new THREE.Vector3(78,62,96),tgt:new THREE.Vector3(0,4,0)};
+camera.position.copy(HOME.pos);controls.target.copy(HOME.tgt);
+/* Dopasowanie kadru do proporcji ekranu: w pionie (iPad, telefon) kamera odsuwa się, żeby cały Rynek był widoczny */
+let userMoved=false;
+function fitK(){const a=camera.aspect||1.6;return Math.min(2.2,Math.max(1,0.55/(Math.tan(camera.fov*Math.PI/360)*a)));}
+function homePos(){return HOME.tgt.clone().add(HOME.pos.clone().sub(HOME.tgt).multiplyScalar(fitK()));}
+controls.addEventListener('start',()=>{
+  if(fly&&(fly.street||streetView))streetLens(fly.street);
+  userMoved=true;fly=null;orbit=false;finishChange();
+  if(!showUI&&parent!==window)parent.postMessage({ratusz:true,manualCamera:true},'*');
+});
+
+const hemi=new THREE.HemisphereLight(0xcfdcef,0x5c4b3a,0.3);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffdfb4,2.0);
+sun.position.copy(SUN_DIR).multiplyScalar(170);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-82,right:82,top:82,bottom:-82,near:20,far:380});
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
+scene.add(sun);
+/* ciepłe światło wnętrz (świece, pochodnia): włączane w widoku piwnicy, parteru i piętra */
+const lamp=new THREE.PointLight(0xffb066,0,24,1.5);scene.add(lamp);
+function applyQuality(){
+  renderer.setPixelRatio(pixelRatio());
+  const s=HIGH?(TOUCH?2048:4096):1024;
+  if(sun.shadow.mapSize.x!==s){sun.shadow.mapSize.set(s,s);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  resize();
+  const b=$('#qBtn');if(b){b.textContent=HIGH?'Grafika: wysoka':'Grafika: szybka';b.setAttribute('aria-pressed',String(HIGH));}
+}
+
+const clipPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),1e4);
+
+const matCache={};
+function mat(color,opts={}){
+  const key=color+'|'+(opts.clip?1:0)+'|'+(opts.rough||0.9)+'|'+(opts.metal||0);
+  if(!matCache[key]) matCache[key]=new THREE.MeshStandardMaterial({color,roughness:opts.rough||0.9,metalness:opts.metal||0,clippingPlanes:opts.clip?[clipPlane]:[],clipShadows:!!opts.clip});
+  return matCache[key];
+}
+
+/* Grunt i nawierzchnia rynku z otworem na piwnicę */
+const RX=45, RZ=36.5, HX=7.5, HZ=6.5;
+const groundMat=new THREE.MeshStandardMaterial({color:0x67625a,map:retex(PAVE.map,[1/4.5,1/4.5]),bumpMap:PAVE.rg,bumpScale:0.04,roughnessMap:PAVE.rg,roughness:1});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1,1),groundMat);ground.position.y=-0.05;ground.receiveShadow=true;
+// grunt z otworem nad piwnicą
+let squarePaving;
+{
+  const sh=new THREE.Shape();sh.moveTo(-1400,-1400);sh.lineTo(1400,-1400);sh.lineTo(1400,1400);sh.lineTo(-1400,1400);sh.lineTo(-1400,-1400);
+  const hole=new THREE.Path();hole.moveTo(-HX,-HZ);hole.lineTo(-HX,HZ);hole.lineTo(HX,HZ);hole.lineTo(HX,-HZ);hole.lineTo(-HX,-HZ);sh.holes.push(hole);
+  const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);ground.geometry=g;
+}
+scene.add(ground);
+const paveMat=new THREE.MeshStandardMaterial({map:retex(PAVE.map,[2*RX/4.5,2*RZ/4.5]),bumpMap:PAVE.rg,bumpScale:0.04,roughnessMap:PAVE.rg,roughness:1});
+const rynekUV=g=>{const pos=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)+RX)/(2*RX),(pos.getZ(i)+RZ)/(2*RZ));return g;};
+{
+  const sh=new THREE.Shape();sh.moveTo(-RX,-RZ);sh.lineTo(RX,-RZ);sh.lineTo(RX,RZ);sh.lineTo(-RX,RZ);sh.lineTo(-RX,-RZ);
+  const hole=new THREE.Path();hole.moveTo(-HX,-HZ);hole.lineTo(-HX,HZ);hole.lineTo(HX,HZ);hole.lineTo(HX,-HZ);hole.lineTo(-HX,-HZ);sh.holes.push(hole);
+  const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
+  squarePaving=new THREE.Mesh(rynekUV(g),paveMat);squarePaving.position.y=.01;squarePaving.receiveShadow=true;scene.add(squarePaving);
+}
+const plug=new THREE.Mesh(rynekUV(new THREE.PlaneGeometry(2*HX,2*HZ).rotateX(-Math.PI/2)),paveMat);plug.position.y=0.012;plug.receiveShadow=true;scene.add(plug);
+
+/* ---------------- Części sceny ---------------- */
+const PARTS=[];
+const LABELED=[];
+function part(p){p.state='hidden';p.order=p.order||0;PARTS.push(p);if(p.label)LABELED.push(p);return p;}
+
+/* Cegły */
+const geoCache={};
+function brickGeo(h,t){const k=h+'x'+t;if(!geoCache[k])geoCache[k]=new THREE.BoxGeometry(1,h*0.86,t);return geoCache[k];}
+/* zaprawa: jasna warstwa pod każdą cegłą, cofnięta względem lica; spada razem z cegłą */
+function mortarGeo(h,t){const k='m'+h+'x'+t;if(!geoCache[k])geoCache[k]=new THREE.BoxGeometry(1.07,h*1.001,t*0.9);return geoCache[k];}
+const BR={L:0.62,H:0.31,T:0.45};
+function tone(base,j){const c=new THREE.Color(base);const hsl={};c.getHSL(hsl);c.setHSL(hsl.h+(Math.random()-0.5)*0.02,hsl.s*(0.85+Math.random()*0.25),hsl.l*(0.82+Math.random()*0.32)*(j||1));return c;}
+
+function Bricks(opts){this.list=[];this.o=Object.assign({L:BR.L,H:BR.H,T:BR.T,color:0x9a4a33,header:0x4a2a22,bond:'gothic'},opts);}
+Bricks.prototype.wall=function(x0,z0,x1,z1,y0,y1,hole){
+  const o=this.o,dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,rot=-Math.atan2(dz,dx);
+  const rows=Math.round((y1-y0)/o.H);
+  for(let r=0;r<rows;r++){
+    const y=y0+r*o.H+o.H/2;
+    let s=-(r%2)*o.L*0.45, k=r%2;
+    while(s<len){
+      const isHeader=o.bond==='gothic'&&(k%2===1);
+      const L=isHeader?o.L*0.5:o.L;
+      const a=Math.max(s,0),b=Math.min(s+L,len);
+      if(b-a>0.12){
+        const sc=(a+b)/2;
+        if(!(hole&&hole(sc,y,len))){
+          this.list.push({x:x0+ux*sc,y,z:z0+uz*sc,l:(b-a)-0.03,r:rot,c:isHeader?tone(o.header):tone(o.color)});
+        }
+      }
+      s+=L;k++;
+    }
+  }
+  return this;
+};
+Bricks.prototype.rect=function(cx,cz,hx,hz,y0,y1,holeFn){
+  const t=this.o.T/2;
+  this.wall(cx-hx,cz+hz-t,cx+hx,cz+hz-t,y0,y1,holeFn&&((s,y,l)=>holeFn('S',s,y,l)));
+  this.wall(cx+hx,cz-hz+t,cx-hx,cz-hz+t,y0,y1,holeFn&&((s,y,l)=>holeFn('N',s,y,l)));
+  this.wall(cx+hx-t,cz+hz-2*t,cx+hx-t,cz-hz+2*t,y0,y1,holeFn&&((s,y,l)=>holeFn('E',s,y,l)));
+  this.wall(cx-hx+t,cz-hz+2*t,cx-hx+t,cz+hz-2*t,y0,y1,holeFn&&((s,y,l)=>holeFn('W',s,y,l)));
+  return this;
+};
+Bricks.prototype.cyl=function(cx,cz,rad,y0,y1){
+  const o=this.o,n=Math.max(6,Math.round(2*Math.PI*rad/(o.L*0.8))),rows=Math.round((y1-y0)/o.H);
+  for(let r=0;r<rows;r++){const y=y0+r*o.H+o.H/2;for(let i=0;i<n;i++){const a=(i+(r%2)*0.5)/n*Math.PI*2;
+    this.list.push({x:cx+Math.cos(a)*rad,y,z:cz+Math.sin(a)*rad,l:2*Math.PI*rad/n-0.03,r:-a-Math.PI/2,c:(i+r)%2?tone(o.color):tone(o.header)});}}
+  return this;
+};
+Bricks.prototype.build=function(clip){
+  const n=this.list.length,o=this.o;
+  const mesh=new THREE.InstancedMesh(brickGeo(o.H,o.T),clip?brickMatClip:brickMat,n);
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  const base=new Float32Array(n*5);let minY=1e9,maxY=-1e9;
+  this.list.forEach((b,i)=>{base.set([b.x,b.y,b.z,b.l,b.r],i*5);mesh.setColorAt(i,b.c.convertSRGBToLinear());minY=Math.min(minY,b.y);maxY=Math.max(maxY,b.y);});
+  mesh.instanceColor.needsUpdate=true;
+  const mortar=new THREE.InstancedMesh(mortarGeo(o.H,o.T),clip?mortarMatClip:mortarMat,n);
+  mortar.instanceMatrix=mesh.instanceMatrix;mortar.frustumCulled=false;mortar.receiveShadow=true;mesh.add(mortar);
+  return {mesh,base,n,minY,maxY,rnd:Float32Array.from({length:n},()=>Math.random())};
+};
+const brickMat=new THREE.MeshStandardMaterial({color:0xffffff,map:BRICKFACE.map,bumpMap:BRICKFACE.rg,bumpScale:0.012,roughnessMap:BRICKFACE.rg,roughness:1});
+const brickMatClip=brickMat.clone();brickMatClip.clippingPlanes=[clipPlane];brickMatClip.clipShadows=true;
+const mortarMat=new THREE.MeshStandardMaterial({color:0xbcb2a2,map:PLASTER,roughness:1});
+const mortarMatClip=mortarMat.clone();mortarMatClip.clippingPlanes=[clipPlane];mortarMatClip.clipShadows=true;
+
+function brickPart(cfg,bricks){
+  const b=bricks.build(cfg.clip);
+  scene.add(b.mesh);b.mesh.visible=false;
+  return part(Object.assign({kind:'bricks'},cfg,b));
+}
+function formPart(cfg,obj){
+  obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  obj.userData.baseY=obj.position.y;obj.visible=false;scene.add(obj);
+  const box=new THREE.Box3().setFromObject(obj);
+  return part(Object.assign({kind:'form',obj,h:Math.max(2,box.max.y-box.min.y)},cfg));
+}
+
+/* Geometrie pomocnicze */
+function gable(w,depth,h,along){ // dach dwuspadowy, kalenica wzdłuż osi Z (along='z') lub X
+  const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(0,h);s.lineTo(-w/2,0);
+  const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false});
+  g.translate(0,0,-depth/2);
+  if(along==='x')g.rotateY(Math.PI/2);
+  return g;
+}
+function box(w,h,d,color,x,y,z,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),(Array.isArray(color)||(color&&color.isMaterial))?color:mat(color,o||{}));m.position.set(x||0,(y||0)+h/2,z||0);return m;}
+const roofCache={},brickWallCache={};
+/* dach z dachówki: 'gable' (UV w metrach, rzędy wzdłuż kalenicy) albo 'cone' (dach namiotowy) */
+function roofMat(color,clip,mode,rep){
+  const key=color+'|'+(clip?1:0)+'|'+(mode||'g')+'|'+(rep?rep.join('x'):'');if(roofCache[key])return roofCache[key];
+  const t=mode==='cone'?retex(ROOF.map,rep):retex(ROOF.map,[0.5,0.5],Math.PI/2);
+  return roofCache[key]=new THREE.MeshStandardMaterial({color,map:t,bumpMap:ROOF.rg,bumpScale:0.03,roughnessMap:ROOF.rg,roughness:1,clippingPlanes:clip?[clipPlane]:[],clipShadows:!!clip});
+}
+function brickWallMat(color,rep,clip){
+  rep=rep||[0.5,0.5];const key=color+'|'+rep.join('x')+'|'+(clip?1:0);if(brickWallCache[key])return brickWallCache[key];
+  return brickWallCache[key]=new THREE.MeshStandardMaterial({color,map:retex(BRICKWALL.map,rep),bumpMap:BRICKWALL.rg,bumpScale:0.02,roughnessMap:BRICKWALL.rg,roughness:1,clippingPlanes:clip?[clipPlane]:[],clipShadows:!!clip});
+}
+function hipRoof(w,d,h,color,o){const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4,1);g.rotateY(Math.PI/4);g.scale(w,h,d);g.translate(0,h/2,0);
+  return new THREE.Mesh(g,roofMat(color,o&&o.clip,'cone',[Math.round(w+d),Math.max(1,Math.round(Math.hypot(h,Math.min(w,d)/2)/2))]));}
+function lathe(profile,color,o,seg){return new THREE.Mesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),seg||8),mat(color,o));}
+
+/* ---------- RATUSZ ---------- */
+const BRICK_GOT=0x9b4631, BRICK_NEW=0xa8563b, ZEND=0x3d2620;
+const winHole=(face,s,y,len)=>{
+  const inRow=(y>1.5&&y<3.6)||(y>6.3&&y<8.6);
+  if(face==='S'&&Math.abs(s-len/2)<1.1&&y<3.4)return true; // portal
+  if(!inRow)return false;
+  if(s<1.6||s>len-1.6)return false;
+  const m=(s-1.6)%2.6;return m>0.8&&m<1.85;
+};
+const RCLIP={clip:true};
+brickPart({id:'r-parter',from:1429,to:1817,order:0,clip:true,label:'Ratusz',anchor:[0,12,0]},
+  new Bricks({color:BRICK_GOT,header:ZEND}).rect(0,0,HX,HZ,0,4.96,winHole));
+brickPart({id:'r-pietro',from:1429,to:1749,order:1,clip:true},
+  new Bricks({color:BRICK_GOT,header:ZEND}).rect(0,0,HX,HZ,4.96,9.92,winHole));
+brickPart({id:'r-pietro2',from:1750,to:1817,order:1,clip:true},
+  new Bricks({color:BRICK_NEW,header:0x6b3426,bond:'flemish'}).rect(0,0,HX,HZ,4.96,9.92,winHole));
+// gzyms
+formPart({id:'r-gzyms',from:1429,to:1749,order:2},box(15.6,0.35,13.6,0xb9ad98,0,9.9,0,RCLIP));
+formPart({id:'r-gzyms2',from:1750,to:1817,order:2},box(15.6,0.35,13.6,0xc8bca6,0,9.9,0,RCLIP));
+// gotycki dach ze schodkowymi szczytami (Żaryn 1953: szczyt „zapewne schodkowy” – hipoteza)
+{const g=new THREE.Group();const r=new THREE.Mesh(gable(13.8,16.2,8,'x'),[brickWallMat(BRICK_GOT,null,true),roofMat(0x8f4532,true)]);r.position.y=10.2;g.add(r);
+ const N=5;for(const xs of [1,-1])for(let k=0;k<N;k++){const w=13.8*(1-k/N);
+   g.add(box(0.6,8/N+0.5,w,brickWallMat(BRICK_GOT,[Math.max(1,Math.round(w/2)),1],true),xs*(HX-0.05),10.2+k*8/N,0,RCLIP));}
+ formPart({id:'r-dach-got',from:1429,to:1621,order:3,label:'Szczyt schodkowy (hipoteza Żaryna)',cert:'hip',anchor:[HX,19.5,0]},g);}
+// attyka manierystyczna
+{const g=new THREE.Group();const c=0xc9bfae;
+ g.add(box(15.4,1.6,0.5,c,0,10.2,6.45,RCLIP),box(15.4,1.6,0.5,c,0,10.2,-6.45,RCLIP),box(0.5,1.6,12.4,c,7.45,10.2,0,RCLIP),box(0.5,1.6,12.4,c,-7.45,10.2,0,RCLIP));
+ for(let i=-3;i<=3;i++){for(const z of [6.45,-6.45]){const p=new THREE.Mesh(new THREE.ConeGeometry(0.32,1.3,4),mat(c,RCLIP));p.position.set(i*2.2,12.45,z);g.add(p);}}
+ const r=hipRoof(13.5,11.5,2.2,0x7d4636,RCLIP);r.position.y=10.2;g.add(r);
+ formPart({id:'r-attyka',from:1621,to:1749,order:3,label:'Attyka (do 1749)',cert:'prob',anchor:[0,13,HZ]},g);}
+// dach mansardowy bez attyki (1749–1817, rysunek Walla 1764 wg Żaryna 1953)
+{const g=new THREE.Group(),k=0.72,h1=3.2,col=0x6e4a3e;
+ const lo=new THREE.CylinderGeometry(Math.SQRT1_2*k,Math.SQRT1_2,1,4,1);lo.rotateY(Math.PI/4);lo.scale(15.8,h1,13.8);lo.translate(0,h1/2,0);
+ const m=new THREE.Mesh(lo,roofMat(col,true,'cone',[30,2]));m.position.y=10.2;g.add(m);
+ const up=hipRoof(15.8*k,13.8*k,2.2,col,RCLIP);up.position.y=10.2+h1;g.add(up);
+ formPart({id:'r-dach-bar',from:1750,to:1817,order:3,label:'Dach mansardowy (po 1749)',cert:'src',anchor:[HX-2,16,-2]},g);}
+// skarpy narożne
+{const b=new Bricks({color:BRICK_GOT,header:ZEND,L:0.5});for(const [x,z] of [[HX,HZ],[-HX,HZ],[HX,-HZ],[-HX,-HZ]])b.cyl(x,z,1.25,0,10.85);
+ brickPart({id:'r-skarpy',from:1580,to:1817,order:1,clip:true,label:'Skarpy narożne (1580)',cert:'prob',anchor:[HX,11.5,HZ]},b);
+ const g=new THREE.Group();for(const [x,z] of [[HX,HZ],[-HX,HZ],[HX,-HZ],[-HX,-HZ]]){const c=new THREE.Mesh(new THREE.ConeGeometry(1.45,2.4,16),mat(0x55665f,{clip:true,rough:0.55,metal:0.3}));c.position.set(x,12.0,z);g.add(c);}
+ formPart({id:'r-skarpy-dach',from:1580,to:1817,order:3},g);}
+/* wieża: od północnego zachodu (Żaryn 1953), w modelu od Strony Dekerta (−z).
+   Wymiary rzutu z wykopu pod Syrenkę w 1999 r. (Pela 2001): 5,8 m (wsch.–zach.) × 3,6–3,8 m (pn.–pd.),
+   od południa styka się z budynkiem ratusza. Wysokość: hipoteza. */
+const TWX=2.9,TWZ=1.9,TX=0,TZ=-(HZ+TWZ);
+brickPart({id:'t-dol',from:1429,to:1817,order:1,clip:true,label:'Wieża ratuszowa (rzut z wykopu 1999)',cert:'prob',anchor:[TX,33,TZ]},
+  new Bricks({color:BRICK_GOT,header:ZEND}).rect(TX,TZ,TWX,TWZ,0,18.0,(f,s,y,l)=>(y>12&&y<14.2&&Math.abs(s-l/2)<0.5&&f!=='S')));
+brickPart({id:'t-gora',from:1429,to:1749,order:2,clip:true},
+  new Bricks({color:BRICK_GOT,header:ZEND}).rect(TX,TZ,TWX,TWZ,18.0,26.0,(f,s,y,l)=>(y>23.6&&y<25.4&&Math.abs(s-l/2)<0.6)));
+brickPart({id:'t-gora2',from:1750,to:1817,order:2,clip:true},
+  new Bricks({color:BRICK_NEW,header:0x6b3426,bond:'flemish'}).rect(TX,TZ,TWX,TWZ,18.0,26.0,(f,s,y,l)=>(y>23.6&&y<25.4&&Math.abs(s-l/2)<0.6)));
+/* tarcze zegara na czterech ścianach wieży */
+function clockFaces(g,y,col){
+  for(const [x,z,ry] of [[TX,TZ+TWZ+0.02,0],[TX,TZ-TWZ-0.02,Math.PI],[TX+TWX+0.02,TZ,Math.PI/2],[TX-TWX-0.02,TZ,-Math.PI/2]]){
+    const d=new THREE.Mesh(new THREE.CircleGeometry(0.8,24),mat(col||0xe9dcbc,RCLIP));d.position.set(x,y,z);d.rotation.y=ry;g.add(d);}
+}
+{const g=new THREE.Group();clockFaces(g,21.6);
+ formPart({id:'zegar',from:1545,to:1749,order:3,label:'Zegar (1545, mistrz Paweł z Przemyśla)',cert:'src',anchor:[TX+TWX+0.5,21.6,TZ]},g);}
+/* ganek (galeria) wokół podstawy hełmu: słupki i balustrada */
+function ganek(g,c,y){
+  for(let i=-2;i<=2;i++)for(const zs of [1,-1])g.add(box(0.25,1.6,0.25,c,TX+i*(TWX-0.15)/2,y,TZ+zs*(TWZ+0.35),RCLIP));
+  for(let i=-1;i<=1;i++)for(const xs of [1,-1])g.add(box(0.25,1.6,0.25,c,TX+xs*(TWX+0.35),y,TZ+i*(TWZ-0.15),RCLIP));
+  g.add(box(2*TWX+1.0,0.3,2*TWZ+1.0,c,TX,y-0.3,TZ,RCLIP));g.add(box(2*TWX+0.9,0.18,2*TWZ+0.9,c,TX,y+1.6,TZ,RCLIP));
+}
+// 1429–1620: zakończenie nieznane – umowny spiczasty dach
+{const g=new THREE.Group();const r=hipRoof(2*TWX+0.5,2*TWZ+0.5,9,0x8f4532,RCLIP);r.position.set(TX,26,TZ);g.add(r);
+ formPart({id:'t-top-got',from:1429,to:1621,order:3,label:'Zakończenie wieży do 1620: nieznane (hipoteza)',cert:'hip',anchor:[TX,36,TZ]},g);}
+// 1621–1749: baniasty hełm z gankiem (Żaryn 1953, ikonografia 1621–1662)
+{const g=new THREE.Group();ganek(g,0xcfc5b3,26.3);
+ const h=lathe([[2.9,0],[2.9,0.5],[2.0,1.0],[2.7,2.4],[2.2,3.6],[0.9,4.6],[0.45,5.2],[0.85,6.0],[0.6,6.8],[0.25,7.2],[0.25,8.6],[0.05,10.5]],0x2f3d3a,{clip:true,rough:0.6,metal:0.3},12);
+ h.scale.set(0.82,1,0.62);h.position.set(TX,27.9,TZ);g.add(h);
+ formPart({id:'t-helm-man',from:1621,to:1749,order:3,label:'Hełm baniasty z gankiem (1620–1621)',cert:'src',anchor:[TX,40,TZ]},g);}
+// 1749–1781: proste drewniane zakończenie (rysunek Walla 1764)
+{const g=new THREE.Group(),W=0x6b5844;
+ g.add(box(2*TWX+0.3,0.3,2*TWZ+0.3,W,TX,26,TZ,RCLIP));
+ const r=hipRoof(2*TWX+0.3,2*TWZ+0.3,3.2,0x5a4a3c,RCLIP);r.position.set(TX,26.3,TZ);g.add(r);
+ formPart({id:'t-top-bar',from:1750,to:1781,order:3,label:'Proste drewniane zakończenie wieży (1749–1781)',cert:'src',anchor:[TX,32,TZ]},g);}
+// 1781–1817: drewniana wieża z gałką i chorągiewką (Żaryn 1953; kształt: hipoteza)
+{const g=new THREE.Group(),W=0x8a7a66,GOLD=0xc9a24a;
+ g.add(box(2*TWX+0.3,0.35,2*TWZ+0.3,0xd8cdb8,TX,26,TZ,RCLIP));
+ g.add(box(2*TWX-1.2,4.2,2*TWZ-0.8,W,TX,26.35,TZ,RCLIP));
+ g.add(box(2*TWX-0.9,0.3,2*TWZ-0.5,0xd8cdb8,TX,30.55,TZ,RCLIP));
+ const d=lathe([[1.5,0],[1.4,0.6],[1.0,1.3],[0.45,1.8],[0.12,2.2],[0.12,2.8]],0x5f6b5e,{clip:true,rough:0.5,metal:0.3},12);d.position.set(TX,30.85,TZ);g.add(d);
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(0.32,14,10),mat(GOLD,{clip:true,rough:0.35,metal:0.8}));ball.position.set(TX,34.0,TZ);g.add(ball);
+ g.add(box(0.06,1.6,0.06,0x2a2a2a,TX,34.2,TZ,RCLIP));
+ const flag=box(0.9,0.5,0.04,GOLD,TX+0.48,35.2,TZ,{clip:true,rough:0.4,metal:0.7});g.add(flag);
+ formPart({id:'t-top-kl',from:1781,to:1817,order:3,label:'Drewniana wieża z gałką i chorągiewką (1781)',cert:'src',anchor:[TX,37,TZ]},g);}
+// ryzality klasycystyczne 1781
+{const b=new Bricks({color:0xd9c9a8,header:0xc9b892,bond:'flemish',H:0.35});
+ for(const zs of [1]){const z0=zs*(HZ+0.55); // tylko od południa: od północy stoi wieża (zob. karta 1781)
+  b.wall(-2.7,z0,2.7,z0,0,13.65,(s,y,l)=>(y<3.4&&Math.abs(s-l/2)<1.1&&zs>0)||(((y>1.5&&y<3.6)||(y>6.3&&y<8.6)||(y>10.6&&y<12.4))&&Math.abs(s-l/2)<0.55));
+ }
+ brickPart({id:'r-ryzalit',from:1781,to:1817,order:2,clip:true,label:'Ryzalit z tympanonem (1781)',cert:'src',anchor:[0,17.5,HZ+0.6]},b);
+ const g=new THREE.Group();
+ for(const zs of [1]){const z0=zs*(HZ+0.55);g.add(box(6.0,0.45,1.3,0xe7dcc4,0,13.6,z0,RCLIP));
+  const t=new THREE.Mesh(gable(6.0,1.0,2.4,'z'),mat(0xe7dcc4,RCLIP));t.position.set(0,14.05,z0);g.add(t);
+  const r=new THREE.Mesh(gable(5.6,5.0,2.2,'z'),[mat(0xe7dcc4,RCLIP),roofMat(0x6e4a3e,true)]);r.position.set(0,13.9,zs*(HZ-1.6));g.add(r);}
+ formPart({id:'r-tympanon',from:1781,to:1817,order:3},g);}
+
+/* ---------- Okna i portal ratusza ----------
+   Szyby w ołowianych szprosach i kamienne parapety dopasowane do otworów w murze (rozmiar i podział okien: hipoteza) */
+const leadGlass=(()=>{const c=mkCanvas(64,128),x=c.getContext('2d');x.fillStyle='#d9e2dc';x.fillRect(0,0,64,128);
+  for(let i=0;i<50;i++){x.fillStyle='rgba(255,255,'+(220+Math.random()*35|0)+','+(Math.random()*0.18)+')';x.fillRect(Math.random()*64,Math.random()*128,10,10);}
+  x.strokeStyle='#262626';x.lineWidth=2;for(let k=-128;k<=128;k+=16){x.beginPath();x.moveTo(k,0);x.lineTo(k+128,128);x.moveTo(k+128,0);x.lineTo(k,128);x.stroke();}
+  x.lineWidth=5;x.strokeRect(2.5,2.5,59,123);
+  return new THREE.MeshStandardMaterial({map:mkTex(c),color:0x5d6f68,roughness:0.15,metalness:0.25,side:THREE.DoubleSide,clippingPlanes:[clipPlane],clipShadows:true});})();
+const doorMat=(()=>{const c=mkCanvas(128,192),x=c.getContext('2d');
+  for(let k=0;k<6;k++){const l=0.8+Math.random()*0.25;x.fillStyle='rgb('+(96*l|0)+','+(64*l|0)+','+(40*l|0)+')';x.fillRect(k*128/6,0,128/6,192);x.fillStyle='rgba(20,10,5,0.7)';x.fillRect(k*128/6,0,1.5,192);}
+  x.fillStyle='#2b2b2b';for(const yy of [30,96,162]){x.fillRect(0,yy,128,7);for(let k=6;k<128;k+=14){x.beginPath();x.arc(k,yy+3.5,2.4,0,7);x.fill();}}
+  return new THREE.MeshStandardMaterial({map:mkTex(c),roughness:0.8,clippingPlanes:[clipPlane],clipShadows:true});})();
+function openings(x0,z0,x1,z1,face,fn,y){const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,out=[];let st=-1;
+  for(let s=0;s<=len;s+=0.04){const h=fn(face,s,y,len);if(h&&st<0)st=s;
+    if((!h||s+0.04>len)&&st>=0){const e=h?s:s-0.04,m=(st+e)/2;if(e-st>0.3)out.push({w:e-st+0.04,x:x0+ux*m,z:z0+uz*m,r:-Math.atan2(dz,dx)});st=-1;}}
+  return out;}
+function pane(g,o,yc,hh,stone){const p=new THREE.Mesh(new THREE.PlaneGeometry(o.w,hh),leadGlass);p.position.set(o.x,yc,o.z);p.rotation.y=o.r;g.add(p);
+  const s=box(o.w+0.3,0.14,0.66,stone,o.x,yc-hh/2-0.14,o.z,RCLIP);s.rotation.y=o.r;g.add(s);
+  const l=box(o.w+0.2,0.18,0.56,stone,o.x,yc+hh/2,o.z,RCLIP);l.rotation.y=o.r;g.add(l);}
+function portal(g,x0,z0,x1,z1,s,w,hh,stone){const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,r=-Math.atan2(dz,dx),at=k=>[x0+ux*(s+k),z0+uz*(s+k)];
+  const [x,z]=at(0),d=box(w-0.1,hh-0.05,0.14,doorMat,x,0,z);d.rotation.y=r;g.add(d);
+  for(const k of [-w/2-0.17,w/2+0.17]){const [px,pz]=at(k),p=box(0.34,hh+0.2,0.7,stone,px,0,pz,RCLIP);p.rotation.y=r;g.add(p);}
+  const t=box(w+0.7,0.42,0.72,stone,x,hh+0.1,z,RCLIP);t.rotation.y=r;g.add(t);}
+const RWALLS=[['S',-HX,HZ-0.225,HX,HZ-0.225],['N',HX,-HZ+0.225,-HX,-HZ+0.225],['E',HX-0.225,HZ-0.45,HX-0.225,-HZ+0.45],['W',-HX+0.225,-HZ+0.45,-HX+0.225,HZ-0.45]];
+const noPortal=(f,s,y,l)=>winHole(f,s,y,l)&&!(f==='S'&&Math.abs(s-l/2)<1.25&&y<3.4);
+function ratuszOkna(yc,hh,stone,withPortal){const g=new THREE.Group();
+  RWALLS.forEach(([f,a,b,c,d])=>{openings(a,b,c,d,f,noPortal,yc).forEach(o=>pane(g,o,yc,hh,stone));
+    if(withPortal&&f==='S')portal(g,a,b,c,d,(c-a)/2,2.2,3.35,stone);});
+  return g;}
+formPart({id:'r-okna-parter',from:1429,to:1817,order:1},ratuszOkna(2.635,2.17,0xbdb19c,true));
+formPart({id:'r-okna-pietro',from:1429,to:1749,order:2},ratuszOkna(7.44,2.48,0xbdb19c,false));
+formPart({id:'r-okna-pietro2',from:1750,to:1817,order:2},ratuszOkna(7.44,2.48,0xd2c7b2,false));
+{const g=new THREE.Group(),st=0xefe6d2;
+ for(const zs of [1]){const z0=zs*(HZ+0.55),o={w:1.1,x:0,z:z0,r:0};
+   if(zs<0)pane(g,o,2.45,2.1,st); else portal(g,-2.7,z0,2.7,z0,2.7,2.2,3.3,st);
+   pane(g,o,7.525,2.45,st);pane(g,o,11.375,1.75,st);}
+ formPart({id:'r-okna-ryzalit',from:1781,to:1817,order:3},g);}
+const stallMat=new THREE.MeshStandardMaterial({map:retex(PLANKS,[1,1],Math.PI/2),color:0xb08a62,roughness:0.9});
+
+/* ---------- KRAMY TYLMANA 1701 ---------- */
+const KX=27.5,KZ=17,KD=5.5; // głębokość traktu kramów: hipoteza; wewnętrzna uliczka mieści wieżę od północy
+{
+  const kh=(face,s,y,len,step)=>{if(y>3.1)return false;const m=(s-1.2)%step;return s>1.4&&s<len-1.4&&m>0.5&&m<step-0.6;};
+  const b=new Bricks({color:0xa3573e,header:0x7c3a2a,bond:'flemish',L:0.9,H:0.44,T:0.5});
+  b.rect(0,0,KX,KZ,0,4.4,(f,s,y,l)=>{ if((f==='N'||f==='S')?Math.abs(s-l/2)<2:Math.abs(s-l/2)<2)return y<4.0; return kh(f,s,y,l,4.6);} );
+  b.rect(0,0,KX-KD,KZ-KD,0,4.4,(f,s,y,l)=>kh(f,s,y,l,3.6));
+  brickPart({id:'kramy',from:1701,to:1817,order:0,label:'Kramy Tylmana z Gameren (1701)',anchor:[0,7,-KZ+2]},b);
+  const g=new THREE.Group(),roof=sideMat(0x5e5048),st=0xd6ccb8;
+  // dach i attyka tralkowa
+  g.add(box(2*KX,0.4,KD,roof,0,4.4,KZ-KD/2),box(2*KX,0.4,KD,roof,0,4.4,-KZ+KD/2),box(KD,0.4,2*KZ-2*KD,roof,KX-KD/2,4.4,0),box(KD,0.4,2*KZ-2*KD,roof,-KX+KD/2,4.4,0));
+  g.add(box(2*KX+0.3,0.25,0.5,st,0,4.8,KZ),box(2*KX+0.3,0.25,0.5,st,0,4.8,-KZ),box(0.5,0.25,2*KZ,st,KX,4.8,0),box(0.5,0.25,2*KZ,st,-KX,4.8,0));
+  g.add(box(2*KX+0.3,0.22,0.5,st,0,5.75,KZ),box(2*KX+0.3,0.22,0.5,st,0,5.75,-KZ),box(0.5,0.22,2*KZ,st,KX,5.75,0),box(0.5,0.22,2*KZ,st,-KX,5.75,0));
+  const pts=[];for(let x=-KX;x<=KX;x+=0.55){pts.push([x,KZ],[x,-KZ]);}for(let z=-KZ+0.55;z<KZ;z+=0.55){pts.push([KX,z],[-KX,z]);}
+  const bal=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1,0.15,0.7,6),mat(st),pts.length);
+  const m4=new THREE.Matrix4();pts.forEach((p,i)=>{m4.makeTranslation(p[0],5.4,p[1]);bal.setMatrixAt(i,m4);});g.add(bal);
+  // cztery portale
+  for(const [x,z,ry] of [[0,KZ+0.3,0],[0,-KZ-0.3,0],[KX+0.3,0,Math.PI/2],[-KX-0.3,0,Math.PI/2]]){
+    const p=new THREE.Group();p.add(box(0.7,4.6,0.7,st,-2.3,0,0),box(0.7,4.6,0.7,st,2.3,0,0),box(5.4,0.8,0.8,st,0,4.6,0));
+    const t=new THREE.Mesh(gable(5.6,0.8,1.5,'z'),mat(st));t.position.y=5.4;p.add(t);p.position.set(x,0,z);p.rotation.y=ry;g.add(p);}
+  formPart({id:'kramy-dach',from:1701,to:1817,order:1},g);
+}
+/* drewniane kramy (hipoteza) */
+{const g=new THREE.Group();for(let i=0;i<9;i++)for(const z of [-9,9]){const s=new THREE.Group();s.add(box(3.4,2.6,3,stallMat,0,0,0));const r=new THREE.Mesh(gable(3.8,3.4,1.3,'x'),[mat(0x7a5a3c),roofMat(0x8b7356)]);r.position.y=2.6;s.add(r);s.position.set(-20+i*5,0,z);g.add(s);}
+ formPart({id:'kramy-drew',from:1300,to:1429,order:1,label:'Drewniane kramy (hipoteza)',anchor:[0,5,-9]},g);}
+{const g=new THREE.Group();for(let i=0;i<6;i++)for(const z of [-13,13]){const s=new THREE.Group();s.add(box(3.4,2.6,3,stallMat,0,0,0));const r=new THREE.Mesh(gable(3.8,3.4,1.3,'x'),[mat(0x7a5a3c),roofMat(0x8b7356)]);r.position.y=2.6;s.add(r);s.position.set(-15+i*6,0,z);g.add(s);}
+ formPart({id:'kramy-drew2',from:1429,to:1701,order:2},g);}
+
+/* ---------- Szubienice 1794 ---------- */
+{const g=new THREE.Group(),w=0x4b3a2c,SZ=26; // poza kramami, w ulicy od Strony Zakrzewskiego (miejsce: hipoteza)
+ for(const x of [-5,0,5]){g.add(box(0.35,5,0.35,w,x-1.4,0.6,SZ),box(0.35,5,0.35,w,x+1.4,0.6,SZ),box(3.4,0.35,0.35,w,x,5.6,SZ));}
+ g.add(box(16,0.6,4,0x5c4a3a,0,0,SZ));
+ formPart({id:'szubienice',from:1794,to:1795,order:1,label:'Szubienice, maj 1794 (miejsce: hipoteza)',cert:'hip',anchor:[0,7.6,SZ]},g);}
+
+/* ---------- Pręgierz i kuna ----------
+   W północnej części Rynku (dziś Strona Dekerta), znane z opisu Jarzębskiego 1643 (Zwierz 2014, przyp. 25).
+   Kuna: fundament kamienno-ceglany odsłonięty w 1953 r. 16 m od Strony Barssa i 12,5 m od Strony Dekerta
+   (Pela 2001, przyp. 9–10). W modelu: Strona Barssa x=+RX, Strona Dekerta z=−RZ. Wygląd: hipoteza. */
+{const g=new THREE.Group(),KUX=RX-16,KUZ=-RZ+12.5,ST=0x9c9384,IR=0x2b2b2b;
+ // kuna: słup z żelazną obręczą
+ g.add(box(1.4,0.3,1.4,ST,KUX,0,KUZ),box(0.4,2.8,0.4,0x4b3a2c,KUX,0.3,KUZ));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.04,6,16),mat(IR,{rough:0.5,metal:0.7}));ring.position.set(KUX,1.7,KUZ+0.24);g.add(ring);
+ // pręgierz: kamienna kolumna na stopniach
+ const PX=KUX-5,PZ=KUZ-1.5;
+ g.add(box(2.4,0.3,2.4,ST,PX,0,PZ),box(1.7,0.3,1.7,ST,PX,0.3,PZ));
+ const col=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.36,3.6,12),mat(0xb3aa98));col.position.set(PX,0.6+1.8,PZ);g.add(col);
+ g.add(box(0.9,0.35,0.9,ST,PX,4.2,PZ));
+ formPart({id:'pregierz',from:1621,to:1800,order:2,label:'Pręgierz i kuna (znane z 1643 r.)',cert:'prob',anchor:[PX+2,6,PZ]},g);}
+
+const POPLAR=new THREE.LatheGeometry([[0.01,0],[0.7,0.6],[1.15,2.5],[1.2,5],[1.0,7.8],[0.6,9.8],[0.05,11]].map(p=>new THREE.Vector2(p[0],p[1])),10).translate(0,-5.5,0);
+const poplarMat=new THREE.MeshStandardMaterial({color:0x44633a,roughness:0.95,flatShading:true});
+/* ---------- Topole 1817 ---------- */
+{const g=new THREE.Group();const f=0x2c2c2c;
+ g.add(box(32,1,0.12,f,0,0,10),box(32,1,0.12,f,0,0,-10),box(0.12,1,20,f,16,0,0),box(0.12,1,20,f,-16,0,0));
+ for(let i=0;i<8;i++)for(const z of [-8.5,8.5]){const t=new THREE.Mesh(POPLAR,poplarMat);t.position.set(-14+i*4,6.2,z);g.add(t);g.add(box(0.3,1,0.3,0x4a3a2a,-14+i*4,0,z));}
+ for(let i=0;i<4;i++)for(const x of [-14,14]){const t=new THREE.Mesh(POPLAR,poplarMat);t.position.set(x,6.2,-4.5+i*3);g.add(t);}
+ formPart({id:'topole',from:1817,to:1855,order:1,label:'Plac z topolami włoskimi',anchor:[0,13,0]},g);}
+
+/* ---------- Syrenka ----------
+   Wodotrysk z Syrenką (K. Hegel, 1855): basen, cokół z czaszą, skała i postać z mieczem i tarczą.
+   Proporcje i detale uproszczone. Dziś kopia, za żelaznym ogrodzeniem. */
+const bronze=new THREE.MeshStandardMaterial({color:0x5b6d5e,metalness:0.55,roughness:0.42});
+const waterMat=new THREE.MeshStandardMaterial({color:0x3d5b63,roughness:0.06,metalness:0.15});
+const jetMat=new THREE.MeshStandardMaterial({color:0xe3eff2,roughness:0.15,transparent:true,opacity:0.42,depthWrite:false});
+const ironMat=new THREE.MeshStandardMaterial({color:0x1f2222,metalness:0.5,roughness:0.5});
+const rockMat=new THREE.MeshStandardMaterial({color:0x66675b,roughness:0.95,flatShading:true});
+const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(0,0,0,'YXZ'),_p=new THREE.Vector3(),_s=new THREE.Vector3();
+const lin=h=>new THREE.Color(h).convertSRGBToLinear();
+function inst(geo,material,n){const m=new THREE.InstancedMesh(geo,material,n);m.frustumCulled=false;return m;}
+/* ustawia instancję: obrót ry (wokół pionu), potem rx (pochylenie w przód/tył), skala */
+function put(m,i,x,y,z,ry,rx,sx,sy,sz){_e.set(rx||0,ry||0,0,'YXZ');_q.setFromEuler(_e);_p.set(x,y,z);_s.set(sx||1,sy||sx||1,sz||sx||1);m.setMatrixAt(i,_m4.compose(_p,_q,_s));}
+/* rura wzdłuż krzywej o zmiennej grubości (ogon, ręce, strumienie wody) */
+function taperTube(pts,rf,seg,rad,material){
+  const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  const g=new THREE.TubeGeometry(curve,seg,1,rad,false),pos=g.attributes.position,c=new THREE.Vector3(),v=new THREE.Vector3();
+  for(let i=0;i<=seg;i++){curve.getPointAt(i/seg,c);const r=rf(i/seg);
+    for(let j=0;j<=rad;j++){const k=i*(rad+1)+j;v.fromBufferAttribute(pos,k).sub(c).multiplyScalar(r).add(c);pos.setXYZ(k,v.x,v.y,v.z);}}
+  const m=new THREE.Mesh(g,material);m.userData.curve=curve;return m;}
+function mermaid(){
+  const g=new THREE.Group(),B=bronze;
+  // ogon: wygięty łukiem, zwęża się ku płetwie
+  const tail=taperTube([[0,1.22,0],[0,0.85,-0.12],[0.04,0.45,-0.04],[0.12,0.22,0.36],[0.08,0.3,0.78],[-0.16,0.5,0.95],[-0.42,0.76,0.8],[-0.58,1.02,0.55]],t=>0.05+0.23*Math.pow(1-t,0.85),44,12,B);
+  g.add(tail);
+  const cv=tail.userData.curve,fin=new THREE.Group();
+  fin.position.copy(cv.getPointAt(1));fin.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),cv.getTangentAt(1));
+  for(const s of [-1,1]){const f=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.62,8),B);f.scale.z=0.28;f.position.set(s*0.14,0.24,0);f.rotation.z=-s*0.6;fin.add(f);}
+  g.add(fin);
+  // łuski: obręcze wzdłuż ogona
+  for(let k=1;k<9;k++){const t=k/10,r=0.05+0.23*Math.pow(1-t,0.85),ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.018,5,14),B);
+    ring.position.copy(cv.getPointAt(t));ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),cv.getTangentAt(t));g.add(ring);}
+  // biodra, tułów, szyja i głowa
+  const hip=new THREE.Mesh(new THREE.SphereGeometry(0.27,18,12),B);hip.scale.set(1,0.75,0.78);hip.position.y=1.2;g.add(hip);
+  const torso=new THREE.Mesh(new THREE.LatheGeometry([[0.001,0],[0.26,0.02],[0.235,0.25],[0.19,0.45],[0.23,0.66],[0.215,0.84],[0.11,0.95],[0.065,1.0],[0.001,1.0]].map(p=>new THREE.Vector2(p[0],p[1])),18),B);
+  torso.scale.z=0.72;torso.position.y=1.2;g.add(torso);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.065,0.18,10),B);neck.position.y=2.25;g.add(neck);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.125,16,12),B);head.scale.set(0.9,1.1,1);head.position.set(0,2.42,0.02);g.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(0.135,16,12),B);hair.scale.set(1,1.06,1);hair.position.set(0,2.45,-0.03);g.add(hair);
+  g.add(taperTube([[0,2.42,-0.1],[0,2.22,-0.17],[0.01,1.98,-0.15]],t=>0.085*(1-t*0.55),10,8,B));
+  // prawa ręka uniesiona nad głowę, w dłoni miecz
+  g.add(taperTube([[-0.21,2.08,0],[-0.42,2.4,0.02],[-0.34,2.86,0.06]],t=>0.068-0.024*t,12,8,B));
+  const sw=new THREE.Group();sw.position.set(-0.34,2.86,0.06);sw.rotation.set(-0.15,0,0.3);
+  sw.add(box(0.045,0.2,0.045,B,0,-0.08,0),box(0.34,0.045,0.06,B,0,0.12,0),box(0.075,1.15,0.022,B,0,0.165,0));
+  g.add(sw);
+  // lewa ręka z okrągłą tarczą
+  g.add(taperTube([[0.21,2.08,0],[0.4,1.84,0.12],[0.36,1.8,0.38]],t=>0.068-0.024*t,12,8,B));
+  const sh=new THREE.Group();sh.position.set(0.43,1.86,0.45);sh.rotation.y=0.55;
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.04,28),B);disc.rotation.x=Math.PI/2;sh.add(disc);
+  sh.add(new THREE.Mesh(new THREE.TorusGeometry(0.42,0.03,6,28),B));
+  const boss=new THREE.Mesh(new THREE.SphereGeometry(0.09,12,8),B);boss.scale.z=0.5;boss.position.z=0.03;sh.add(boss);
+  g.add(sh);
+  return g;}
+function syrenka(stone,fence){
+  const g=new THREE.Group(),S=mat(stone,{rough:0.8});
+  // kamienna posadzka wokół fontanny
+  const slab=new THREE.Mesh(new THREE.CircleGeometry(fence?6.6:6.0,48),mat(0xa39b8e,{rough:0.85}));slab.rotation.x=-Math.PI/2;slab.position.y=0.025;g.add(slab);
+  // basen z cembrowiną i wodą
+  const basin=new THREE.Mesh(new THREE.CylinderGeometry(4.55,4.7,0.75,48),S);basin.position.y=0.375;g.add(basin);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(4.42,0.2,8,48),S);rim.rotation.x=Math.PI/2;rim.position.y=0.76;g.add(rim);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(4.3,48),waterMat);water.rotation.x=-Math.PI/2;water.position.y=0.77;g.add(water);
+  // ośmioboczny cokół z kolumną, nad nim czasza z wodą
+  const ped=lathe([[1.45,0],[1.45,0.25],[1.25,0.4],[1.2,1.3],[1.35,1.45],[0.8,1.6],[0.75,2.5],[0.95,2.65],[0.001,2.65]],stone,{rough:0.8},8);ped.rotation.y=Math.PI/8;g.add(ped);
+  const bowl=lathe([[0.5,0],[1.1,0.12],[1.85,0.42],[1.95,0.55],[1.8,0.56],[1.1,0.36],[0.001,0.36]],stone,{rough:0.8},32);bowl.position.y=2.62;g.add(bowl);
+  const w2=new THREE.Mesh(new THREE.CircleGeometry(1.8,32),waterMat);w2.rotation.x=-Math.PI/2;w2.position.y=3.12;g.add(w2);
+  // skała, na niej Syrenka zwrócona ku głównemu widokowi
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.82,1),rockMat);rock.scale.set(1.2,0.72,1);rock.position.y=3.3;g.add(rock);
+  const m=mermaid();m.scale.setScalar(1.4);m.position.y=3.5;m.rotation.y=0.68;g.add(m);
+  // strumienie wody: z czaszy i z cokołu do basenu
+  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,c=Math.cos(a),s=Math.sin(a);
+    g.add(taperTube([[1.95*c,3.15,1.95*s],[2.6*c,3.0,2.6*s],[3.1*c,2.0,3.1*s],[3.35*c,0.8,3.35*s]],t=>0.07+0.05*t,16,6,jetMat));
+    const b=a-Math.PI/4,cb=Math.cos(b),sb=Math.sin(b);
+    g.add(taperTube([[1.3*cb,1.5,1.3*sb],[2.0*cb,1.55,2.0*sb],[2.6*cb,1.2,2.6*sb],[2.9*cb,0.78,2.9*sb]],t=>0.05+0.03*t,12,6,jetMat));}
+  if(fence){ // żelazne ogrodzenie z grotami
+    const n=80,R=5.4,posts=inst(new THREE.BoxGeometry(0.05,1.1,0.05).translate(0,0.55,0),ironMat,n),tips=inst(new THREE.ConeGeometry(0.05,0.17,4).translate(0,1.18,0),ironMat,n);
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2;put(posts,i,R*Math.cos(a),0.12,R*Math.sin(a),-a);put(tips,i,R*Math.cos(a),0.12,R*Math.sin(a),-a);}
+    g.add(posts,tips);
+    for(const y of [0.32,1.08]){const r=new THREE.Mesh(new THREE.TorusGeometry(R,0.035,6,80),ironMat);r.rotation.x=Math.PI/2;r.position.y=y;g.add(r);}
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(R+0.18,R+0.22,0.14,64,1,true),S);base.position.y=0.07;g.add(base);}
+  return g;}
+for(const [id,from,to,stone,fence,label] of [['syrenka1855',1855,1928,0x8d877b,false,'Wodotrysk z Syrenką Hegla (1855)'],['syrenka-dzis',2000,3000,0x9a9488,true,'Syrenka (kopia)']]){
+  const p=formPart({id,from,to,order:1,label,anchor:[0,9.6,0]},syrenka(stone,fence));
+  p.obj.traverse(o=>{if(o.material===jetMat||o.material===waterMat)o.castShadow=false;});}
+
+/* ---------- Kamienice ----------
+   Elewacje rysowane proceduralnie: kolor + relief (gzymsy, obramienia, szyby odbijające niebo).
+   Liczba okien zależy od szerokości domu; detale i kolory są uproszczeniem (hipoteza). */
+const FDIM={ren:[256,512],gothic:[256,448],wood:[256,256],back:[256,512]};
+const facadeCache={},layoutRG={};
+function facade(style,color,cols,v){
+  const st=style==='new'?'ren':style,key=style+'|'+color+'|'+cols+'|'+v;if(facadeCache[key])return facadeCache[key];
+  const lk=st+'|'+cols+'|'+v,[W,H]=FDIM[st],c=mkCanvas(W,H),g=layoutRG[lk]?null:mkCanvas(W,H);
+  const P=new Painter(c.getContext('2d'),g&&g.getContext('2d'));P.W=W;P.H=H;
+  DRAW[st](P,rng(hashStr(lk)),color,cols,v,style==='new');
+  if(g)layoutRG[lk]=mkTex(g,{srgb:false});
+  return facadeCache[key]={map:mkTex(c),rg:layoutRG[lk]};
+}
+function glassGrad(y,h,a,b){return c=>{const gr=c.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,a||'#93a8ba');gr.addColorStop(0.5,'#3c4954');gr.addColorStop(1,b||'#1a2026');return gr;};}
+function pointed(c,x,y,w,h){c.moveTo(x,y+h);c.lineTo(x,y+w*0.55);c.quadraticCurveTo(x,y+w*0.08,x+w/2,y);c.quadraticCurveTo(x+w,y+w*0.08,x+w,y+w*0.55);c.lineTo(x+w,y+h);c.closePath();}
+const poly=pts=>c=>{c.moveTo(pts[0][0],pts[0][1]);for(const p of pts)c.lineTo(p[0],p[1]);c.closePath();};
+function band(P,y,h,col){P.rect(0,y,P.W,h,css(col,0.17),205,190);P.c.fillStyle='rgba(0,0,0,0.3)';P.c.fillRect(0,y+h,P.W,3);if(P.g){P.g.fillStyle=rgc(96,226);P.g.fillRect(0,y+h,P.W,2);}}
+function renWindow(P,x0,y0,w,h,col,v,f){
+  const x=P.c,st=css(col,0.2);
+  P.rect(x0-5,y0-5,w+10,h+10,st,172,205);
+  if(f===0&&v===0)P.path(c=>{c.moveTo(x0-9,y0-7);c.lineTo(x0+w/2,y0-9-h*0.2);c.lineTo(x0+w+9,y0-7);c.closePath();},st,185,200);
+  if(f===0&&v===2)P.rect(x0-9,y0-12,w+18,6,st,192,200);
+  if(v===1&&f<2)P.path(c=>{c.arc(x0+w/2,y0-4,w/2+5,Math.PI,0);c.closePath();},st,172,205);
+  P.rect(x0,y0,w,h,glassGrad(y0,h),58,30);
+  x.fillStyle='rgba(0,0,0,0.38)';x.fillRect(x0,y0,w,3);x.fillRect(x0,y0,3,h);
+  for(const q of [[x0+w/2-1.5,y0,3,h],[x0,y0+h*0.33,w,3],[x0,y0,w,2],[x0,y0+h-2,w,2],[x0,y0,2,h],[x0+w-2,y0,2,h]])P.rect(q[0],q[1],q[2],q[3],'#ece6da',118,140);
+  P.rect(x0-8,y0+h+4,w+16,5,css(col,0.23),202,195);x.fillStyle='rgba(0,0,0,0.3)';x.fillRect(x0-8,y0+h+9,w+16,3);
+  const gr=x.createLinearGradient(0,y0+h+12,0,y0+h+44);gr.addColorStop(0,'rgba(40,30,20,0.13)');gr.addColorStop(1,'rgba(40,30,20,0)');x.fillStyle=gr;x.fillRect(x0-3,y0+h+12,w+6,32);
+}
+const DRAW={
+ ren(P,r,col,cols,v,clean){ // kamienica późnorenesansowa / odbudowana
+  const W=P.W,H=P.H,x=P.c;
+  P.rect(0,0,W,H,css(col),128,226);speckle(x,W,H,700,0.035,8);speckle(x,W,H,900,0.05,1.2);
+  const topB=H*0.13,gTop=H*0.76,fH=(gTop-topB)/3;
+  if(v===1)for(let y=topB+4,k=0;y<gTop-8;y+=16,k++){const w2=k%2?24:15;P.rect(0,y,w2,14,css(col,0.14),165,212);P.rect(W-w2,y,w2,14,css(col,0.14),165,212);}
+  if(v===0){P.rect(0,topB*0.22,W,3,css(col,0.15),150,215);P.rect(0,topB*0.82,W,3,css(col,0.15),150,215);
+    for(let k=0;k<cols*2;k++){const cx=(k+0.5)*W/(cols*2);P.path(c=>c.ellipse(cx,topB*0.52,W/(cols*6),topB*0.2,0,0,7),css(col,0.13,0.85),140,215);}}
+  else if(v===2)for(let k=0;k<cols;k++){const cx=(k+0.5)*W/cols;P.path(c=>c.ellipse(cx,topB*0.5,10,13,0,0,7),css(col,0.2),168,205);P.path(c=>c.ellipse(cx,topB*0.5,6,9,0,0,7),'#1c2329',58,40);}
+  band(P,topB-9,10,col);band(P,gTop-5,9,col);
+  for(let f=1;f<3;f++)P.rect(0,topB+f*fH-2,W,3,css(col,0.07),140,220);
+  const m=W*0.09,sp=(W-2*m)/cols,ww=Math.min(sp*0.5,46);
+  for(let f=0;f<3;f++){const wh=fH*(f===0?0.6:f===1?0.56:0.48),wy=topB+f*fH+fH*0.2;
+    for(let k=0;k<cols;k++)renWindow(P,m+sp*(k+0.5)-ww/2,wy,ww,wh,col,v,f);}
+  const gh=H-14-gTop;
+  if(v!==1){P.rect(0,gTop+4,W,gh-4,css(col,0.04),132,228);for(let y=gTop+18;y<H-14;y+=14)P.rect(0,y,W,2,css(col,-0.1),96,236);}
+  const dw=Math.min(W*0.24,54),dh=gh*0.84,dx=W/2-dw/2,dy=H-14-dh,st=css(col,0.22);
+  P.path(c=>{c.moveTo(dx-9,H-14);c.lineTo(dx-9,dy+dw/2);c.arc(W/2,dy+dw/2,dw/2+9,Math.PI,0);c.lineTo(dx+dw+9,H-14);c.closePath();},st,186,200);
+  P.path(c=>{c.moveTo(dx,H-14);c.lineTo(dx,dy+dw/2);c.arc(W/2,dy+dw/2,dw/2,Math.PI,0);c.lineTo(dx+dw,H-14);c.closePath();},'#3a291e',92,175);
+  const py=dy+dw/2+4,ph=(H-14-py)/2-4;for(const px of [dx+4,W/2+2])for(const k of [0,1])P.rect(px,py+k*(ph+4),dw/2-6,ph,'#4b3627',110,170);
+  const sideW=(W-dw)/2-30,n=Math.max(1,Math.round(sideW/58));
+  if(sideW>26)for(const sx of [14,W/2+dw/2+16])for(let k=0;k<n;k++){const each=sideW/n,wx=sx+k*each+each*0.14,ww2=each*0.72,wy=gTop+gh*0.22,wh=gh*0.5;
+    P.rect(wx-4,wy-4,ww2+8,wh+8,st,170,205);P.rect(wx,wy,ww2,wh,glassGrad(wy,wh,'#85998a'),58,32);
+    for(let b=1;b<4;b++)P.rect(wx+ww2*b/4-1,wy,2,wh,'rgba(28,28,28,0.9)',130,120);}
+  P.rect(0,H-14,W,14,css(col,-0.2),150,232);
+  if(!clean){const gr=x.createLinearGradient(0,H*0.62,0,H);gr.addColorStop(0,'rgba(35,28,20,0)');gr.addColorStop(1,'rgba(35,28,20,0.28)');x.fillStyle=gr;x.fillRect(0,H*0.62,W,H*0.38);}
+ },
+ gothic(P,r,col,cols){ // ceglana kamienica gotycka z ostrołukowymi oknami w otynkowanych blendach
+  const W=P.W,H=P.H,x=P.c;
+  bricksOn(P,0,0,W,H,7,21,col,0x3d2620,r,'#a99c8a');
+  const floors=3,fH=H*0.76/floors,m=W*0.12,sp=(W-2*m)/cols,ww=Math.min(sp*0.44,40);
+  for(let f=0;f<floors;f++){const wy=H*0.03+f*fH+fH*0.16,wh=fH*0.64;
+    for(let k=0;k<cols;k++){const wx=m+sp*(k+0.5)-ww/2;
+      P.path(c=>pointed(c,wx-7,wy-8,ww+14,wh+13),'#e4dccb',96,222);
+      P.path(c=>pointed(c,wx,wy,ww,wh),glassGrad(wy,wh,'#86978f','#151b19'),55,35);
+      x.save();x.beginPath();pointed(x,wx,wy,ww,wh);x.clip();x.strokeStyle='rgba(25,25,25,0.75)';x.lineWidth=1;
+      for(let q=-wh;q<ww+wh;q+=7){x.beginPath();x.moveTo(wx+q,wy);x.lineTo(wx+q+wh,wy+wh);x.moveTo(wx+q+wh,wy);x.lineTo(wx+q,wy+wh);x.stroke();}
+      x.restore();x.fillStyle='rgba(0,0,0,0.35)';x.fillRect(wx,wy+wh,ww,3);}}
+  const dw=Math.min(W*0.26,58),dy=H*0.8;
+  P.path(c=>pointed(c,W/2-dw/2-8,dy-8,dw+16,H-dy+8),'#cfc4b0',170,210);
+  P.path(c=>pointed(c,W/2-dw/2,dy,dw,H-dy),'#3a281c',92,175);
+  for(let k=1;k<4;k++)P.rect(W/2-dw/2,dy+(H-dy)*k/4,dw,2,'rgba(30,30,30,0.9)',120,160);
+  const gr=x.createLinearGradient(0,H*0.65,0,H);gr.addColorStop(0,'rgba(30,20,15,0)');gr.addColorStop(1,'rgba(30,20,15,0.25)');x.fillStyle=gr;x.fillRect(0,H*0.65,W,H*0.35);
+ },
+ wood(P,r,col,cols){ // dom drewniany z deskami i okiennicami
+  const W=P.W,H=P.H,x=P.c;
+  for(let X=0;X<W;X+=12){P.rect(X,0,11,H,css(col,(r()-0.5)*0.1),140,238);
+    x.strokeStyle='rgba(40,25,15,0.18)';for(let q=0;q<4;q++){const gx=X+2+Math.random()*7;x.beginPath();x.moveTo(gx,0);x.bezierCurveTo(gx+2,H*0.3,gx-2,H*0.6,gx+1,H);x.stroke();}
+    P.rect(X+11,0,1,H,'rgba(25,15,10,0.85)',80,245);}
+  P.rect(0,H-16,W,16,css(col,-0.15),150,240);P.rect(0,H*0.42,W,6,css(col,-0.08),165,235);
+  const m=W*0.12,sp=(W-2*m)/cols,ww=Math.min(sp*0.38,30);
+  for(const wy of [H*0.14,H*0.52])for(let k=0;k<cols;k++){const wx=m+sp*(k+0.5)-ww/2;if(wy>H*0.4&&Math.abs(wx+ww/2-W/2)<30)continue;
+    P.rect(wx-ww*0.55,wy-3,ww*0.5,ww*1.05+6,css(col,-0.1),150,236);P.rect(wx+ww*1.05,wy-3,ww*0.5,ww*1.05+6,css(col,-0.1),150,236);
+    P.rect(wx-3,wy-3,ww+6,ww+6,css(col,0.12),160,230);P.rect(wx,wy,ww,ww,glassGrad(wy,ww,'#6d7a72'),60,60);}
+  P.rect(W/2-20,H*0.56,40,H*0.44-16,'#3a281b',100,200);P.rect(W/2-24,H*0.54,48,6,css(col,0.1),170,230);
+ },
+ back(P,r,col,cols){ // tylna elewacja od podwórza: prosty tynk i rzędy okien (barwiona kolorem domu)
+  const W=P.W,H=P.H,x=P.c;
+  P.rect(0,0,W,H,css(col),128,230);speckle(x,W,H,700,0.04,7);
+  const m=W*0.12,sp=(W-2*m)/cols,ww=Math.min(sp*0.42,36);
+  for(let f=0;f<4;f++){const wy=H*0.06+f*H*0.23,wh=H*0.11;
+    for(let k=0;k<cols;k++){const wx=m+sp*(k+0.5)-ww/2;
+      P.rect(wx-3,wy-3,ww+6,wh+6,'#f4f0e8',160,210);P.rect(wx,wy,ww,wh,glassGrad(wy,wh,'#55606a','#14181c'),58,35);
+      P.rect(wx+ww/2-1,wy,2,wh,'#f2eee6',118,150);P.rect(wx-5,wy+wh+3,ww+10,4,'#f6f2ea',190,200);}}
+  const gr=x.createLinearGradient(0,H*0.6,0,H);gr.addColorStop(0,'rgba(30,25,20,0)');gr.addColorStop(1,'rgba(30,25,20,0.3)');x.fillStyle=gr;x.fillRect(0,H*0.6,W,H*0.4);
+ }
+};
+const PLASTER_OLD=[0xb98a5e,0xa9655a,0xc9b27c,0x8f9a83,0xc7b9a3,0x9d7a66,0xb59a6a];
+const PLASTER_NEW=[0xd9a441,0xc8664f,0xe2cfa1,0x9fb08a,0xe8dcc4,0xb6784f,0x8ea1b0,0xd78f62];
+const ROOFC=[0xa4523b,0x984834,0xae5d42,0x8c4531,0x9d5640];
+const SIDES=[ // nazwy pierzei z 1915 r.
+ {name:'Strona Dekerta',n:8,a:[-RX+5,-RZ],b:[RX-5,-RZ],rot:Math.PI,lab:[0,22,-RZ-6]},
+ {name:'Strona Zakrzewskiego',n:7,a:[-RX+5,RZ],b:[RX-5,RZ],rot:0,lab:[0,22,RZ+6]},
+ {name:'Strona Barssa',n:12,a:[RX,-RZ+4],b:[RX,RZ-4],rot:Math.PI/2,lab:[RX+6,22,0]},
+ {name:'Strona Kołłątaja',n:9,a:[-RX,-RZ+4],b:[-RX,RZ-4],rot:-Math.PI/2,lab:[-RX-6,22,0]}
+];
+const facadeMat=(tx,o)=>new THREE.MeshStandardMaterial(Object.assign({map:tx.map,bumpMap:tx.rg,roughnessMap:tx.rg,bumpScale:0.16,roughness:1},o||{}));
+function chimney(g,x,y,z){g.add(box(0.75,2.6,0.75,brickWallMat(0x8a4634,[0.4,1.3]),x,y,z));g.add(box(0.95,0.18,0.95,0x6d625a,x,y+2.6,z));}
+function houseForm(style,w,i){
+  const g=new THREE.Group(),dep=14,cols=Math.max(2,Math.min(5,Math.round(w/2.4))),v=i%3;let h,col;
+  if(style==='wood'){h=6+(i%2);col=[0x8a6646,0x7d5c3e,0x94704c][i%3];const side=sideMat(0x6e5640);
+    g.add(box(w-0.6,h,dep,[side,side,side,side,side,facadeMat(facade('wood',col,cols,0),{bumpScale:0.08})],0,0,dep/2));
+    const r=new THREE.Mesh(gable(w-0.2,dep+0.6,4,'z'),[mat(col),roofMat(0x8d7a66)]);r.position.set(0,h,dep/2);g.add(r);}
+  else if(style==='gothic'){h=11+(i%3);col=[0x9a4a31,0x8f4230,0xa25438][i%3];const side=sideMat(0x8a6a58);
+    g.add(box(w-0.4,h,dep,[side,side,side,side,brickWallMat(col,[3.5,6]),facadeMat(facade('gothic',col,cols,0),{bumpScale:0.06})],0,0,dep/2));
+    const r=new THREE.Mesh(gable(w-0.3,dep,6.5,'z'),[brickWallMat(col),roofMat(ROOFC[i%5])]);r.position.set(0,h,dep/2);g.add(r);
+    const gb=new THREE.Mesh(gable(w-0.4,0.4,6.8,'z'),[brickWallMat(col),mat(0x8d8274)]);gb.position.set(0,h,-0.05);g.add(gb);
+    chimney(g,w*0.22,h+2.6,dep*0.6);}
+  else{const pal=style==='new'?PLASTER_NEW:PLASTER_OLD;col=pal[(i*5+3)%pal.length];h=14+(i%3)*1.2;
+    const light=new THREE.Color(col).offsetHSL(0,0,0.14).getHex(),side=sideMat(new THREE.Color(col).offsetHSL(0,-0.1,-0.08).getHex());
+    const back=facadeMat(facade('back',0xe9e4db,cols,0),{color:new THREE.Color(col).offsetHSL(0,-0.05,0.04).getHex(),bumpScale:0.1});
+    g.add(box(w-0.3,h,dep,[side,side,side,side,back,facadeMat(facade(style,col,cols,v))],0,0,dep/2));
+    g.add(box(w-0.1,0.55,0.75,light,0,h-0.55,0.15));     // gzyms koronujący
+    g.add(box(w-0.3,0.6,0.22,0x8d857a,0,0,-0.06));         // kamienny cokół
+    g.add(box(w-0.3,2.2,0.5,sideMat(col),0,h,0.25));      // attyka
+    g.add(box(w-0.3,0.2,0.62,light,0,h+2.2,0.25));
+    for(let k=0;k<3;k++){const p=new THREE.Mesh(new THREE.ConeGeometry(0.35,1.4,4),mat(light));p.position.set((k-1)*(w-1.5)/2,h+3.1,0.25);g.add(p);}
+    const r2=new THREE.Mesh(gable(dep-1,w-0.6,3,'z'),[side,roofMat(ROOFC[(i*3+1)%5])]);r2.rotation.y=Math.PI/2;r2.position.set(0,h,dep/2+0.5);g.add(r2);
+    chimney(g,-w*0.25,h+0.8,dep*0.66);if(w>8)chimney(g,w*0.28,h+0.8,dep*0.4);}
+  return g;
+}
+const STYLES=[['wood',1300,1429],['gothic',1429,1607],['ren',1607,1944],['new',1953,3000]];
+SIDES.forEach((sd,si)=>{
+  const dx=(sd.b[0]-sd.a[0])/sd.n,dz=(sd.b[1]-sd.a[1])/sd.n,w=Math.hypot(dx,dz);
+  for(let i=0;i<sd.n;i++){
+    const x=sd.a[0]+dx*(i+0.5),z=sd.a[1]+dz*(i+0.5),off=((i*37+si*11)%5)*0.08;
+    STYLES.forEach(([st,f,t])=>{const g=houseForm(st,w,i+si*3);g.position.set(x,0,z);g.rotation.y=sd.rot;g.translateZ(-off);
+      formPart({id:'h'+si+'-'+i+'-'+st,from:f,to:t,order:0,house:true},g);});
+  }
+});
+
+/* ---------- Rynek dziś: ogródki kawiarniane, latarnie, dorożki, przechodnie ----------
+   Typowy letni widok. Rozmieszczenie jest umowne (hipoteza), nie inwentaryzacja. */
+const SEATS=[],STRIPS=[];
+const inCorner=(x,z)=>Math.abs(x)>33&&Math.abs(z)>24.5;   // narożniki zostają wolne: tam wychodzą ulice
+SIDES.forEach(sd=>{const ax=sd.a[0],az=sd.a[1],dx=sd.b[0]-ax,dz=sd.b[1]-az,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+  let nx=-uz,nz=ux;if(nx*(ax+dx/2)+nz*(az+dz/2)>0){nx=-nx;nz=-nz;}
+  STRIPS.push({ax,az,ux,uz,nx,nz,len,rot:sd.rot});});
+{const g=new THREE.Group(),spots=[];
+ STRIPS.forEach((st,si)=>{let k=0,grp=0;
+   for(let s=3.2;s<=st.len-3.2;s+=3.9,k++){if(k%4===3){grp++;continue;}   // przejście między ogródkami
+     for(const d of [4.0,7.4]){const x=st.ax+st.ux*s+st.nx*d,z=st.az+st.uz*s+st.nz*d;if(inCorner(x,z))continue;
+       spots.push({x,z,ry:st.rot,nx:st.nx,nz:st.nz,outer:d>7,c:(si*7+grp)%5});}}});
+ const n=spots.length,outer=spots.filter(s=>s.outer),no=outer.length;
+ const CAN=[0xece4d2,0xf4f1ea,0x7d302c,0x2f4c3c,0xd8c49b],CHAIR=[0x6b4a2e,0x2d2d2d,0x8a6a48,0x3b3f45,0x6e5a44];
+ const W=c=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:c});
+ const cm=W(0.85);cm.side=THREE.DoubleSide;
+ const canopy=inst(new THREE.ConeGeometry(1.75,0.62,4,1,true).rotateY(Math.PI/4),cm,n),
+       pole=inst(new THREE.CylinderGeometry(0.035,0.035,2.85,6).translate(0,1.425,0),mat(0x9a9a96,{rough:0.4,metal:0.6}),n),
+       table=inst(new THREE.CylinderGeometry(0.4,0.4,0.05,14).translate(0,0.74,0),mat(0x2c2a28,{rough:0.5}),n),
+       seat=inst(new THREE.BoxGeometry(0.42,0.45,0.42).translate(0,0.225,0),W(0.9),4*n),
+       back=inst(new THREE.BoxGeometry(0.42,0.42,0.06).translate(0,0.66,0.19),W(0.9),4*n),
+       planter=inst(new THREE.BoxGeometry(2.6,0.55,0.5).translate(0,0.275,0),mat(0x4a4642,{rough:0.8}),Math.max(1,no)),
+       bush=inst(new THREE.SphereGeometry(0.34,8,6),mat(0x4d6b38,{rough:1}),Math.max(1,3*no));
+ spots.forEach((s,i)=>{put(canopy,i,s.x,2.55,s.z,s.ry);canopy.setColorAt(i,lin(CAN[s.c]));put(pole,i,s.x,0,s.z,0);put(table,i,s.x,0,s.z,0);
+   const cc=lin(CHAIR[s.c]);
+   for(let k=0;k<4;k++){const a=s.ry+k*Math.PI/2+Math.PI/4,ux=Math.sin(a),uz=Math.cos(a),x=s.x+ux*0.72,z=s.z+uz*0.72;
+     put(seat,4*i+k,x,0,z,a);put(back,4*i+k,x,0,z,a);seat.setColorAt(4*i+k,cc);back.setColorAt(4*i+k,cc);
+     SEATS.push({x:x-ux*0.06,z:z-uz*0.06,face:a+Math.PI});}});
+ outer.forEach((s,i)=>{const x=s.x+s.nx*1.75,z=s.z+s.nz*1.75;put(planter,i,x,0,z,s.ry);
+   const lx=Math.cos(s.ry),lz=-Math.sin(s.ry);for(let k=0;k<3;k++)put(bush,3*i+k,x+lx*(k-1)*0.82,0.82,z+lz*(k-1)*0.82,k,0,1,0.85,1);});
+ g.add(canopy,pole,table,seat,back,planter,bush);
+ formPart({id:'ogrodki',from:2000,to:3000,order:2,label:'Ogródki kawiarniane (rozmieszczenie umowne, hipoteza)',anchor:[0,4.6,-RZ+6]},g);}
+/* latarnie wzdłuż ogródków i wokół fontanny */
+{const g=new THREE.Group(),L=[];
+ STRIPS.forEach(st=>{for(let s=8;s<=st.len-8;s+=15.6){const x=st.ax+st.ux*s+st.nx*10.6,z=st.az+st.uz*s+st.nz*10.6;if(!inCorner(x,z))L.push([x,z]);}});
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;L.push([7.6*Math.cos(a),7.6*Math.sin(a)]);}
+ const n=L.length,lampMat=new THREE.MeshStandardMaterial({color:0xfff1d0,emissive:0xffc77a,emissiveIntensity:0.4,roughness:0.3});
+ const parts=[[new THREE.CylinderGeometry(0.17,0.22,0.5,8).translate(0,0.25,0),ironMat],[new THREE.CylinderGeometry(0.055,0.075,3.4,8).translate(0,2.2,0),ironMat],
+   [new THREE.CylinderGeometry(0.22,0.14,0.5,6).translate(0,4.15,0),lampMat],[new THREE.ConeGeometry(0.3,0.32,6).translate(0,4.56,0),ironMat],[new THREE.SphereGeometry(0.06,6,4).translate(0,4.76,0),ironMat]];
+ parts.forEach(([geo,m])=>{const im=inst(geo,m,n);L.forEach(([x,z],i)=>put(im,i,x,0,z,0));g.add(im);});
+ formPart({id:'latarnie',from:2000,to:3000,order:2},g);}
+
+/* dorożka: koń, powóz z budą, woźnica (przód = +z) */
+function dorozka(horse){
+  const g=new THREE.Group(),H=mat(horse,{rough:0.7}),K=mat(0x171717,{rough:0.35,metal:0.3}),WH=mat(0x5e1f18,{rough:0.6}),D=mat(0x1d1612,{rough:0.9});
+  g.add(box(0.5,0.62,1.45,H,0,1.0,2.0));
+  const neck=box(0.26,0.75,0.34,H);neck.position.set(0,1.85,2.72);neck.rotation.x=0.55;g.add(neck);
+  const head=box(0.22,0.24,0.56,H);head.position.set(0,2.2,3.0);head.rotation.x=0.35;g.add(head);
+  for(const [x,z] of [[-0.16,1.45],[0.16,1.45],[-0.16,2.55],[0.16,2.55]])g.add(box(0.12,1.0,0.13,H,x,0,z));
+  const tail=box(0.08,0.55,0.08,D);tail.position.set(0,1.25,1.22);tail.rotation.x=-0.3;g.add(tail);
+  for(const x of [-0.34,0.34])g.add(box(0.05,0.05,2.2,D,x,0.95,1.3));
+  g.add(box(1.25,0.55,1.9,K,0,0.72,-0.55),box(1.25,0.5,0.1,K,0,1.27,0.35),box(0.9,0.12,0.5,K,0,1.55,0.45));
+  const hood=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.25,14,1,false,Math.PI/2,Math.PI/2),K);hood.rotation.z=Math.PI/2;hood.position.set(0,1.27,-0.5);g.add(hood);
+  for(const s of [-1,1]){
+    const rw=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.07,18),WH);rw.rotation.z=Math.PI/2;rw.position.set(s*0.68,0.55,-1.1);g.add(rw);
+    const fw=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.07,16),WH);fw.rotation.z=Math.PI/2;fw.position.set(s*0.62,0.4,0.15);g.add(fw);}
+  g.add(box(0.42,0.6,0.3,mat(0x23293a),0,1.67,0.45));
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),mat(0xd9a888,{rough:0.7}));hd.position.set(0,2.4,0.45);g.add(hd);
+  g.add(box(0.27,0.2,0.27,K,0,2.5,0.45),box(0.4,0.03,0.4,K,0,2.5,0.45));
+  return g;}
+
+/* ---------- Kwartały wokół Rynku (dziś, uproszczone) ----------
+   Pierścienie domów wokół bloków przyrynkowych; ulice poprzeczne w przybliżeniu. */
+{const g=new THREE.Group(),R=rng(1953),list=[];
+ const RINGS=[[68,59.5,1,[-42,42],[-33,33]],[92,83.5,-1,[-42,42],[-33,33]],[100,91.5,1,[-75,0,75],[-45,45]],[124,115.5,-1,[-75,0,75],[-45,45]]];
+ for(const [X,Z,f,gNS,gEW] of RINGS){
+   for(const side of ['N','S','E','W']){const ns=side==='N'||side==='S',sg=side==='N'||side==='W'?-1:1,line=ns?Z:X;
+     const lo=ns?(f>0?-X-12:-X):(f>0?-Z:-Z+12),hi=-lo,gaps=ns?gNS:gEW;
+     const ry=ns?(side==='N'?(f>0?Math.PI:0):(f>0?0:Math.PI)):(side==='E'?(f>0?Math.PI/2:-Math.PI/2):(f>0?-Math.PI/2:Math.PI/2));
+     const body=sg*f; // kierunek głębokości domu (na zewnątrz dla f=1)
+     let s=lo;
+     while(s<hi-5){const w=6+R()*3.5;if(s+w>hi){s=hi;break;}
+       const gp=gaps.find(q=>s<q+4&&s+w>q-4);if(gp!==undefined){s=gp+4;continue;}
+       const d=11+R()*2.5,h=11+R()*5,c=s+w/2,cx=ns?c:sg*line+body*d/2,cz=ns?sg*line+body*d/2:c;
+       list.push({cx,cz,ry,w,h,d,rh:3+R()*1.6});s+=w;}}}
+ const n=list.length,tx=facade('new',0xf1ece3,3,1);
+ const hm=new THREE.MeshStandardMaterial({map:tx.map,bumpMap:tx.rg,roughnessMap:tx.rg,bumpScale:0.1,roughness:1});
+ const rm=new THREE.MeshStandardMaterial({map:retex(ROOF.map,[3,3],Math.PI/2),bumpMap:ROOF.rg,bumpScale:0.03,roughnessMap:ROOF.rg,roughness:1});
+ const houses=inst(new THREE.BoxGeometry(1,1,1).translate(0,0.5,0),hm,n),roofs=inst(gable(1,1,1,'x'),rm,n);
+ list.forEach((o,i)=>{put(houses,i,o.cx,0,o.cz,o.ry,0,o.w,o.h,o.d);put(roofs,i,o.cx,o.h,o.cz,o.ry,0,o.w+0.2,o.rh,o.d+0.4);
+   houses.setColorAt(i,lin(new THREE.Color(PLASTER_NEW[(R()*PLASTER_NEW.length)|0]).offsetHSL(0,-0.05,0.05).getHex()));roofs.setColorAt(i,lin(ROOFC[(R()*5)|0]));});
+ g.add(houses,roofs);
+ formPart({id:'kwartaly',from:2000,to:3000,order:0,label:'Odbudowane kwartały (uproszczone)',anchor:[-30,20,-78]},g);}
+
+/* ---------- Zabytki wokół Rynku (dziś): bryły uproszczone, położenie przybliżone ----------
+   Rynek w modelu jest obrócony o ok. 45° względem stron świata (Strona Dekerta u góry, jak na planach).
+   Położenie przeliczone ze współrzędnych geograficznych: Archikatedra i Zamek leżą za Stroną Barssa, Barbakan za Stroną Kołłątaja. */
+const COPPER=0x4f7466;
+function helmet(sc,col){return lathe([[5.2,0],[5.2,1.2],[4.2,3.2],[3,5],[1.4,6.5],[1.7,7.4],[0.9,8.6],[0.5,10.8],[0.15,14],[0.001,14.2]].map(p=>[p[0]*sc,p[1]*sc]),col||COPPER,{rough:0.5,metal:0.35},8);}
+/* Archikatedra św. Jana: ceglana nawa, schodkowy szczyt fasady */
+{const g=new THREE.Group(),B=0x9a4a32,L=50,W=22,H=16,X=151,Z=34,F=Z+L/2;
+ g.add(box(W,H,L,brickWallMat(B,[12,6]),X,0,Z));
+ const r=new THREE.Mesh(gable(W+0.6,L,15,'z'),[brickWallMat(B,[6,4]),roofMat(0x6e3a2c)]);r.position.set(X,H,Z);g.add(r);
+ g.add(box(W*0.72,H*0.9,14,brickWallMat(B,[6,5]),X,0,Z-L/2-7));
+ const r2=new THREE.Mesh(gable(W*0.72+0.6,14,11,'z'),[brickWallMat(B,[4,3]),roofMat(0x6e3a2c)]);r2.position.set(X,H*0.9,Z-L/2-7);g.add(r2);
+ for(let k=0;k<6;k++){const w=W*(1-k*0.17);g.add(box(w,2.6,1.2,brickWallMat(B,[Math.max(1,Math.round(w/2)),1]),X,H+k*2.6,F+0.3));
+   for(const s of [-1,1]){g.add(box(0.7,1.8,0.7,0xb8ad9c,X+s*(w/2-0.35),H+k*2.6+2.6,F+0.5));}}
+ g.add(box(4.2,10,0.3,0x2b3036,X,5,F+0.05),box(3.2,4.6,0.4,0x3a2a22,X,0,F+0.1));
+ for(const s of [-1,1]){const t=lathe([[1.3,0],[1.3,H+4],[1.5,H+4.3],[0.001,H+10]],B,{rough:0.9},8);t.position.set(X+s*(W/2+0.6),0,F-0.4);g.add(t);}
+ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.9,8,8),mat(COPPER,{rough:0.5,metal:0.35}));sp.position.set(X,H+15+3,Z+6);g.add(sp);
+ formPart({id:'archikatedra',from:2000,to:3000,order:0,label:'Archikatedra św. Jana',anchor:[X,H+20,F]},g);}
+/* Zamek Królewski: skrzydła wokół dziedzińca, Wieża Zegarowa w fasadzie od strony placu */
+{const g=new THREE.Group(),C=0xc4664a,RO=0x6a3d31,X0=185,X1=275,Z0=-38,Z1=72,D=15,H=19,T=facade('back',0xf0ebe3,3,0);
+ const fm=len=>facadeMat({map:retex(T.map,[Math.max(1,Math.round(len/7)),1]),rg:retex(T.rg,[Math.max(1,Math.round(len/7)),1])},{color:C,bumpScale:0.1});
+ const wing=(x0,x1,z0,z1)=>{const ax=x1-x0>z1-z0,len=ax?x1-x0:z1-z0,lm=fm(len),sm=fm(D),cx=(x0+x1)/2,cz=(z0+z1)/2;
+   g.add(box(x1-x0,H,z1-z0,ax?[sm,sm,lm,lm,lm,lm]:[lm,lm,lm,lm,sm,sm],cx,0,cz));
+   const r=new THREE.Mesh(gable(D+0.8,len+0.8,7,ax?'x':'z'),[mat(C),roofMat(RO)]);r.position.set(cx,H,cz);g.add(r);};
+ wing(X0,X1,Z1-D,Z1);wing(X0,X0+D,Z0,Z1-D);wing(X1-D,X1,Z0,Z1-D);wing(X0+D,X1-D,Z0,Z0+D);
+ const tw=fm(12);g.add(box(12,44,11,tw,230,0,Z1-3.5));
+ const h1=helmet(1);h1.position.set(230,44,Z1-3.5);h1.rotation.y=Math.PI/8;g.add(h1);
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),mat(0xd8b24a,{rough:0.3,metal:0.9}));ball.position.set(230,44+14.6,Z1-3.5);g.add(ball);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(2.2,32),mat(0xf1ecdf,{rough:0.6}));face.position.set(230,36,Z1+2.03);g.add(face);
+ g.add(box(0.18,1.7,0.08,0x1d1d1d,230,36,Z1+2.08));const hand=box(1.3,0.18,0.08,0x1d1d1d,230,35.9,Z1+2.1);hand.position.x=230.6;g.add(hand);
+ g.add(box(10,31,10,fm(10),X0+3,0,Z1-3));
+ const h2=helmet(0.62);h2.position.set(X0+3,31,Z1-3);h2.rotation.y=Math.PI/8;g.add(h2);
+ formPart({id:'zamek',from:2000,to:3000,order:0,label:'Zamek Królewski',anchor:[230,64,Z1]},g);}
+/* Kolumna Zygmunta na placu Zamkowym */
+{const g=new THREE.Group(),X=238,Z=140,S=0xb7ad9f,B=bronze;
+ g.add(box(6.5,0.6,6.5,S,X,0,Z),box(5.4,0.6,5.4,S,X,0.6,Z),box(3.6,4.2,3.6,S,X,1.2,Z),box(4.1,0.45,4.1,S,X,5.4,Z));
+ const col=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.72,12.5,16),mat(0x8b7d74,{rough:0.45}));col.position.set(X,5.85+6.25,Z);g.add(col);
+ g.add(box(1.7,0.9,1.7,0x5f6b5e,X,18.35,Z));
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.55,2.0,10),B);body.position.set(X,20.25,Z);g.add(body);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),B);hd.position.set(X,21.5,Z);g.add(hd);
+ g.add(box(0.09,2.0,0.09,B,X+0.55,20.6,Z+0.1),box(0.75,0.09,0.09,B,X+0.55,22.0,Z+0.1));
+ const sab=box(0.06,1.2,0.06,B);sab.position.set(X-0.5,20.6,Z+0.2);sab.rotation.z=-0.5;g.add(sab);
+ formPart({id:'kolumna',from:2000,to:3000,order:0,label:'Kolumna Zygmunta',anchor:[X,24,Z]},g);}
+/* Barbakan i mury obronne (od strony Podwala) */
+{const g=new THREE.Group(),BR=0x8f4b36,XW=-136,ZB=16,Rb=14,RF=0x7a3f2f;
+ const wall=(x0,z0,x1,z1,h,t)=>{const len=Math.hypot(x1-x0,z1-z0),m=box(len,h,t,brickWallMat(BR,[Math.max(1,Math.round(len/2)),Math.max(1,Math.round(h/2))]));
+   m.position.set((x0+x1)/2,h/2,(z0+z1)/2);m.rotation.y=-Math.atan2(z1-z0,x1-x0);g.add(m);};
+ const tower=(x,z,s,h)=>{g.add(box(s,h,s,brickWallMat(BR,[Math.round(s/2),Math.round(h/2)]),x,0,z));const r=hipRoof(s+0.6,s+0.6,s*0.7,RF);r.position.set(x,h,z);g.add(r);};
+ wall(XW,-124,XW,ZB-Rb,8,1.6);wall(XW,ZB+Rb,XW,127,8,1.6);wall(XW,127,110,127,8,1.6);wall(XW,-124,40,-124,8,1.6);
+ for(let z=-112;z<=118;z+=38)if(Math.abs(z-ZB)>Rb+4)tower(XW,z,6,12);
+ for(let x=-100;x<=100;x+=40){tower(x,127,6,12);if(x<=40)tower(x,-124,6,12);}
+ const N=12;for(let i=0;i<N;i++){const a0=Math.PI/2+i/N*Math.PI,a1=Math.PI/2+(i+1)/N*Math.PI;wall(XW+Rb*Math.cos(a0),ZB+Rb*Math.sin(a0),XW+Rb*Math.cos(a1),ZB+Rb*Math.sin(a1),9,2);}
+ for(let k=0;k<5;k++){const a=Math.PI/2+k/4*Math.PI,x=XW+Rb*Math.cos(a),z=ZB+Rb*Math.sin(a);
+   g.add(lathe([[2,0],[2,11],[2.3,11.2],[0.001,15.5]],BR,{rough:0.9},10).translateX(x).translateZ(z));}
+ g.add(box(0.5,4.5,3.2,0x2a2420,XW-Rb-0.9,0,ZB));
+ g.add(box(10,14,9,brickWallMat(BR,[5,7]),XW+1,0,ZB));const gr=hipRoof(10.6,9.6,6,RF);gr.position.set(XW+1,14,ZB);g.add(gr);
+ formPart({id:'barbakan',from:2000,to:3000,order:0,label:'Barbakan i mury obronne',anchor:[XW-8,19,ZB]},g);}
+
+/* ---------- Przechodnie i dorożki ----------
+   Ludzie z prostych brył (instancje): spacerują po środku Rynku, idą wzdłuż pierzei albo siedzą w ogródkach. */
+const LIFE=(()=>{
+  const g=new THREE.Group(),R=rng(1980),rnd=Math.random;
+  const NW=TOUCH?60:100,NS=TOUCH?10:18,seats=SEATS.filter(()=>R()<(TOUCH?0.12:0.2)),N=NW+NS+seats.length;
+  const SKIN=[0xe8c4a8,0xd9a888,0xc68e6a,0xf0d2bc,0x8d5a3c,0xe2b998],SHIRT=[0xf2f2f2,0x2f4f7f,0xb03a2e,0x1f1f1f,0xe0c35a,0x6c8f5c,0x8a5c9e,0xd9d2c3,0x3f7fb0,0xc96f3a,0xe48fa0,0x2e6b66],
+        PANTS=[0x2a3550,0x1d1d1d,0x5b5b5b,0xc8b89a,0x3d4a5e,0x6b4e3a,0x8aa0b8],HAIR=[0x2a1d14,0x4a3020,0x111111,0x8a6a3a,0xc9b48a,0x777777,0x6b3a22];
+  const M=r=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:r});
+  const torso=inst(new THREE.CylinderGeometry(0.16,0.19,0.6,8).translate(0,0.3,0),M(0.85),N),head=inst(new THREE.SphereGeometry(0.11,10,8),M(0.7),N),
+        hair=inst(new THREE.SphereGeometry(0.118,10,6,0,Math.PI*2,0,Math.PI*0.55),M(0.9),N),
+        legs=inst(new THREE.BoxGeometry(0.12,0.86,0.14).translate(0,-0.43,0),M(0.9),2*N),arms=inst(new THREE.BoxGeometry(0.085,0.6,0.1).translate(0,-0.3,0),M(0.85),2*N);
+  g.add(torso,head,hair,legs,arms);
+  const pick=a=>a[(R()*a.length)|0];
+  for(let i=0;i<N;i++){const sh=lin(pick(SHIRT)),sk=lin(pick(SKIN)),pc=lin(pick(PANTS)),ar=R()<0.5?sk:sh;
+    torso.setColorAt(i,sh);head.setColorAt(i,sk);hair.setColorAt(i,lin(pick(HAIR)));legs.setColorAt(2*i,pc);legs.setColorAt(2*i+1,pc);arms.setColorAt(2*i,ar);arms.setColorAt(2*i+1,ar);}
+  /* strefa spaceru: środek Rynku bez fontanny i bez pasa, którym jeżdżą dorożki */
+  const FR=6.8,ring=(x,z)=>Math.pow(Math.pow(Math.abs(x)/30,6)+Math.pow(Math.abs(z)/21,6),1/6),inBand=(x,z)=>{const r=ring(x,z);return r>0.86&&r<1.14;};
+  const segOK=(x0,z0,x1,z1)=>{const dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,-(x0*dx+z0*dz)/l2)),px=x0+dx*t,pz=z0+dz*t;return px*px+pz*pz>FR*FR;};
+  function target(p){for(let k=0;k<14;k++){const x=(rnd()*2-1)*32.5,z=(rnd()*2-1)*24;if(x*x+z*z<FR*FR*1.2||inBand(x,z))continue;if(segOK(p.x,p.z,x,z)){p.tx=x;p.tz=z;return;}}
+    const a=Math.atan2(p.z,p.x)+(rnd()-0.5)*0.8;p.tx=Math.cos(a)*15;p.tz=Math.sin(a)*13;}
+  const P=[];
+  for(let i=0;i<NW;i++){let x,z;do{x=(R()*2-1)*32;z=(R()*2-1)*23.5;}while(x*x+z*z<FR*FR*1.3);
+    const p={mode:R()<0.3?'wait':'walk',x,z,h:R()*6.28,sp:1.0+R()*0.5,ph:R()*6.28,amp:0,t:R()*4,sc:R()<0.08?0.68:0.92+R()*0.16};target(p);P.push(p);}
+  for(let i=0;i<NS;i++){const side=i%4,st=STRIPS[side];P.push({mode:'strip',side,s:2+R()*(st.len-4),d:0.9+R()*1.0,dir:R()<0.5?-1:1,sp:1.1+R()*0.35,ph:R()*6.28,amp:0.5,h:0,x:0,z:0,sc:0.92+R()*0.16});}
+  for(const s of seats)P.push({mode:'sit',x:s.x,z:s.z,h:s.face,ph:0,amp:0,sc:0.92+R()*0.14});
+  /* dorożki: kolista trasa wokół fontanny (superelipsa), próbkowana równymi odcinkami */
+  const PATH=[];{const raw=[];for(let i=0;i<=2400;i++){const a=i/2400*Math.PI*2,c=Math.cos(a),s=Math.sin(a);raw.push([30*Math.sign(c)*Math.pow(Math.abs(c),1/3),21*Math.sign(s)*Math.pow(Math.abs(s),1/3)]);}
+    const cum=[0];for(let i=1;i<raw.length;i++)cum.push(cum[i-1]+Math.hypot(raw[i][0]-raw[i-1][0],raw[i][1]-raw[i-1][1]));
+    const L=cum[cum.length-1],M2=720;let j=0;for(let k=0;k<M2;k++){const s=k/M2*L;while(cum[j+1]<s)j++;const f=(s-cum[j])/(cum[j+1]-cum[j]);PATH.push([raw[j][0]+(raw[j+1][0]-raw[j][0])*f,raw[j][1]+(raw[j+1][1]-raw[j][1])*f]);}
+    PATH.L=L;}
+  const cars=[[0x3b2a1f,0],[0xe6e1d6,0.5]].map(([col,f])=>{const o=dorozka(col);g.add(o);return {o,s:f*PATH.L,v:1.9,block:0,x:0,z:0,h:0};});
+  function placeCar(c){const M2=PATH.length,u=c.s/PATH.L*M2,i0=Math.floor(u)%M2,i1=(i0+1)%M2,f=u-Math.floor(u),a=PATH[i0],b=PATH[i1],i2=(i0+6)%M2;
+    c.x=a[0]+(b[0]-a[0])*f;c.z=a[1]+(b[1]-a[1])*f;c.h=Math.atan2(PATH[i2][0]-a[0],PATH[i2][1]-a[1]);c.o.position.set(c.x,0,c.z);c.o.rotation.y=c.h;}
+  const turn=(p,a,k)=>{let d=a-p.h;d=Math.atan2(Math.sin(d),Math.cos(d));p.h+=d*Math.min(1,k);};
+  function draw(i,p){const s=p.sc,h=p.h,c=Math.cos(h),sn=Math.sin(h),sit=p.mode==='sit',sw=Math.sin(p.ph)*p.amp;
+    const hip=sit?0.47:0.88*s+Math.abs(Math.cos(p.ph))*0.05*p.amp;
+    put(torso,i,p.x,hip,p.z,h,0,s);put(head,i,p.x,hip+0.75*s,p.z,h,0,s);put(hair,i,p.x-sn*0.015*s,hip+0.77*s,p.z-c*0.015*s,h,0,s);
+    for(let k=0;k<2;k++){const sg=k?1:-1,lx=sg*0.085*s,ax=sg*0.23*s;
+      put(legs,2*i+k,p.x+lx*c,hip,p.z-lx*sn,h,sit?-1.45:sg*sw,s);
+      put(arms,2*i+k,p.x+ax*c,hip+0.56*s,p.z-ax*sn,h,sit?-0.95:-sg*sw*0.8,s);}}
+  function update(dt){
+    for(const c of cars){const fx=Math.sin(c.h),fz=Math.cos(c.h);let blocked=false;
+      for(const p of P){if(p.mode==='sit'||p.mode==='strip')continue;const dx=p.x-c.x,dz=p.z-c.z,f=dx*fx+dz*fz;
+        if(f>0.5&&f<5.5&&Math.abs(dx*fz-dz*fx)<1.4){blocked=true;if(p.mode==='wait')p.t=0;break;}}
+      c.block=blocked?c.block+dt:0;const want=blocked&&c.block<5?0:1.9;c.v+=(want-c.v)*Math.min(1,dt*2.5);
+      c.s=(c.s+c.v*dt)%PATH.L;placeCar(c);}
+    for(let i=0;i<P.length;i++){const p=P[i];
+      if(p.mode==='walk'){const dx=p.tx-p.x,dz=p.tz-p.z,d=Math.hypot(dx,dz);
+        if(d<0.3){p.mode='wait';p.t=1+rnd()*5;}
+        else{const st=Math.min(d,p.sp*dt);p.x+=dx/d*st;p.z+=dz/d*st;p.ph+=st*4.4/p.sc;turn(p,Math.atan2(dx,dz),dt*7);}
+        p.amp+=(0.5-p.amp)*Math.min(1,dt*5);}
+      else if(p.mode==='wait'){p.t-=dt;p.amp+=(0-p.amp)*Math.min(1,dt*5);if(p.t<=0){target(p);p.mode='walk';}}
+      else if(p.mode==='strip'){const st=STRIPS[p.side];p.s+=p.dir*p.sp*dt;
+        if(p.s<2||p.s>st.len-2){p.dir=-p.dir;p.s=Math.max(2,Math.min(st.len-2,p.s));}
+        p.x=st.ax+st.ux*p.s+st.nx*p.d;p.z=st.az+st.uz*p.s+st.nz*p.d;p.ph+=p.sp*dt*4.4/p.sc;
+        if(dt>0)turn(p,Math.atan2(st.ux*p.dir,st.uz*p.dir),dt*7);else p.h=Math.atan2(st.ux*p.dir,st.uz*p.dir);}
+      draw(i,p);}
+    for(const m of [torso,head,hair,legs,arms])m.instanceMatrix.needsUpdate=true;}
+  update(0);
+  const part=formPart({id:'ludzie',from:2000,to:3000,order:3},g);
+  return {part,update};})();
+
+/* ---------- Ludzie i wydarzenia w dawnych epokach ----------
+   Specyfikacja i źródła: sceny_ludzie.md. Wydarzenia mają źródła; liczba osób, stroje i rozstawienie to hipoteza.
+   Każda scena to jedna część sceny (pojawia się i znika z epoką), a postacie to instancje prostych brył. */
+const CROWDS=[];
+/* Jednostkowe bryły w lokalnym układzie postaci. Oś +z wskazuje przód.
+   Fasony, barwy, gesty, dzieci i zwierzęta są hipotezą rekonstrukcyjną. */
+const profile=points=>new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),10);
+const FIG={
+  heap:new THREE.ConeGeometry(.5,1,14),
+  oval:new THREE.SphereGeometry(0.5,9,6),
+  block:new THREE.BoxGeometry(),
+  band:new THREE.CylinderGeometry(0.5,0.5,1,10),
+  limb:new THREE.CylinderGeometry(0.5,0.36,1,7),
+  coat:profile([[0,-.5],[.49,-.5],[.39,-.21],[.48,.3],[.44,.42],[.22,.5],[0,.5]]),
+  skirt:profile([[0,-.5],[.5,-.5],[.43,-.12],[.28,.35],[.25,.5],[0,.5]]),
+  brim:new THREE.CylinderGeometry(.56,.44,1,3),
+  rim:new THREE.TorusGeometry(.5,.041,5,20)
+};
+const quickShapes={
+  oval:new THREE.SphereGeometry(.5,6,4),
+  limb:new THREE.CylinderGeometry(.5,.36,1,5),
+  band:new THREE.CylinderGeometry(.5,.5,1,6)
+};
+const clothMat=new THREE.MeshStandardMaterial({roughness:.86});
+const dyes=new Map();
+function dye(hex){
+  if(!dyes.has(hex))dyes.set(hex,lin(hex));
+  return dyes.get(hex);
+}
+/* Wspólny bufor dla każdego kształtu w scenie. Szczegóły znikają z daleka.
+   Kolory i macierze trafiają do GPU raz na klatkę, niezależnie od liczby osób. */
+function atelier(group,capacity){
+  const pool={},root=new THREE.Matrix4(),local=new THREE.Matrix4(),world=new THREE.Matrix4();
+  const rot=new THREE.Euler(),quat=new THREE.Quaternion(),pos=new THREE.Vector3(),size=new THREE.Vector3();
+  function matrix(m,x,y,z,w,h,d,rx,ry,rz){
+    quat.setFromEuler(rot.set(rx,ry,rz,'YXZ'));
+    m.compose(pos.set(x,y,z),quat,size.set(w,h,d));
+  }
+  function origin(x,y,z,h,s=1){matrix(root,x,y,z,s,s,s,0,h,0);}
+  function piece(type,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+    let m=pool[type];
+    if(!m){
+      m=pool[type]=inst(FIG[type],clothMat,capacity[type]);
+      m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity[type]*3),3);
+      m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      m.count=0;m.castShadow=m.receiveShadow=true;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(m);
+    }
+    const i=m.count++;
+    matrix(local,x,y,z,w,h,d,rx,ry,rz);
+    m.setMatrixAt(i,world.multiplyMatrices(root,local));
+    m.setColorAt(i,dye(color));
+  }
+  function begin(){for(const k in pool)pool[k].count=0;}
+  function end(){for(const k in pool){
+    const m=pool[k];m.visible=m.count>0;
+    m.geometry=(!HIGH&&quickShapes[k])||FIG[k];
+    m.castShadow=HIGH||k==='coat'||k==='skirt'||k==='limb';
+    m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
+  }}
+  return {origin,piece,begin,end};
+}
+const SKIN=[0xe8c4a8,0xd9a888,0xc68e6a,0xf0d2bc,0xe2b998];
+function person(rig,p,detail){
+  if(p.hide)return;
+  const {origin,piece:b}=rig,[coat,pants,skin,cap]=p.col;
+  const shoe=0x39251e,linen=0xf1dfbe,trim=p.style==='czern'?0x484441:p.sash;
+  const sit=p.mode==='sit',still=p.mode==='stand'||sit,load=p.carry||p.mode==='hold';
+  const sw=Math.sin(p.ph)*p.amp,beat=Math.sin(p.ph*1.6),talk=still?Math.max(0,beat):0;
+  const y=sit?.46:(.89-.058*Math.abs(sw)+.008*Math.sin(2*p.ph)),sc=p.sc;
+  const h=p.h+(still?.055*Math.sin(p.ph):0),work=p.style==='odbud';
+  origin(p.x,p.seat||0,p.z,h,sc);
+  // Dwie części nogi pozwalają zgiąć kolano i utrzymać but przy bruku.
+  for(const side of [-1,1]){
+    const x=side*.095,front=side*sw,lift=Math.max(0,side*Math.cos(p.ph))*p.amp*.23;
+    const kneeZ=sit?.395:front*.38+lift,kneeY=sit?y-.014:y-.393+.08*Math.abs(front);
+    const footZ=sit?.43:front*.72,footY=.104+lift;
+    const thigh=Math.atan2(kneeZ,y-kneeY),shin=Math.atan2(footZ-kneeZ,kneeY-footY);
+    b('limb',pants,x,(y+kneeY)/2,kneeZ/2,.176,Math.hypot(y-kneeY,kneeZ)+.06,.2,-thigh);
+    b('limb',work?pants:shoe,x,(kneeY+footY)/2,(footZ+kneeZ)/2,.137,Math.hypot(kneeY-footY,footZ-kneeZ)+.04,.144,-shin);
+    b('oval',shoe,x,footY-.03,footZ+.053,.146,.148,.298);
+  }
+  const gown=p.robe&&!sit,formal=['czern','gwardia'].includes(p.style)||p.frac;
+  const hem=p.female?.11:p.style==='sred'?.37:.25;
+  if(gown){
+    b('skirt',coat,0,(y+.16+hem)/2,0,p.female?.72:.57,y+.16-hem,.57,-sw*.07);
+    if(p.female)b('skirt',p.apron,0,(y+.16+hem)/2+.035,.127,.48,y+.11-hem,.36);
+    else b('block',trim,0,(y+.12+hem)/2,.235,.05,y+.12-hem,.044,-.1);
+  }else if(formal&&!sit){
+    for(const side of [-1,1])b('limb',coat,side*.102,y-.17,-.13,.205,.5,.122,.16,0,side*.08);
+  }
+  b('coat',coat,0,y+.275,0,.446,.66,.307);
+  b('band',work?shoe:trim,0,y+.145,0,.408,work?.045:.092,.291);
+  b('band',skin,0,y+.615,.012,.143,.16,.154);
+  b('band',p.style==='sred'?cap:linen,0,y+.565,.009,.255,.077,.235);
+  if(detail){
+    b('block',0xb68947,0,y+.15,.15,.07,.049,.018);
+    for(let i=0;i<4;i++)b('oval',0xc69b54,.008,y+.23+i*.077,.147,.024,.024,.019);
+    if(formal)for(const side of [-1,1])b('block',linen,side*.047,y+.487,.147,.065,.201,.026,0,0,-side*.39);
+  }
+  for(const side of [-1,1]){
+    const upper=load?-.61:sit?-.35:side*sw*.66-.05;
+    const gesture=side===1?talk:0,lower=load?-1.63:sit?-1.14:upper-.27-gesture*1.35;
+    const a=p.raise&&side===1?-2.32:upper,f=p.raise&&side===1?-2.77:lower;
+    const elbowY=y+.483-.29*Math.cos(a),elbowZ=-.29*Math.sin(a);
+    const handY=elbowY-.27*Math.cos(f),handZ=elbowZ-.27*Math.sin(f);
+    b('limb',coat,side*.223,(y+.483+elbowY)/2,elbowZ/2,.154,.354,.17,a);
+    b('oval',coat,side*.211,y+.492,0,.177,.176,.186);
+    b('limb',coat,side*.236,(elbowY+handY)/2,(elbowZ+handZ)/2,.127,.293,.143,f);
+    if(detail)b('band',work?pants:linen,side*.236,handY,handZ,.112,.049,.113,f);
+    b('oval',skin,side*.229,handY-.068*Math.cos(f),handZ-.068*Math.sin(f),.096,.158,.114,f);
+  }
+  if(load){
+    const bricks=work||p.brick;
+    b(bricks?'block':'oval',p.loadCol||0xa5885c,0,y+.29,.362,.424,bricks?.21:.366,.32);
+    if(!bricks)b('band',linen,0,y+.29,.362,.04,.339,.365,0,0,Math.PI/2);
+  }
+  // Lekki skręt głowy jest niezależny od zwrotu tułowia.
+  origin(p.x,(p.seat||0)+(y+.748+.012*beat)*sc,p.z,h+(still?.32:.09)*Math.sin(p.ph*.86),sc);
+  b('oval',skin,0,0,.027,.221,.287,.242);
+  b('oval',p.hair,0,.033,-.022,.24,.254,.215);
+  if(detail){
+    b('oval',skin,0,-.01,.144,.045,.069,.049);
+    for(const side of [-1,1]){
+      b('oval',shoe,side*.042,.022,.137,.018,.019,.016);
+      b('oval',skin,side*.107,-.01,.018,.041,.067,.042);
+    }
+    if(p.beard)b('oval',p.hair,0,-.099,.075,.17,.126,.135);
+  }
+  if(p.female||p.style==='sred'){
+    const cloth=p.female?p.apron:cap;
+    b('oval',cloth,0,.071,-.016,.291,.23,.287);
+    b('oval',cloth,0,-.04,-.103,.288,.34,.197);
+    if(!p.female)b('skirt',cloth,0,-.161,-.041,.51,.163,.376);
+    else b('limb',cloth,.035,-.19,-.186,.118,.296,.081,.23);
+  }else if(formal){
+    b('brim',cap,0,.123,.021,.573,.097,.56);
+    b('oval',cap,0,.163,0,.271,.154,.271);
+    if(detail)b('oval',trim,.109,.177,.062,.059,.067,.043);
+  }else if(work){
+    b('oval',cap,0,.114,.019,.29,.145,.286);
+    b('oval',cap,0,.087,.15,.223,.029,.167);
+  }else{
+    b('oval',coat,0,.15,0,.258,.217,.254);
+    b('band',cap,0,.107,0,.296,.107,.301);
+  }
+}
+/* palety strojów (hipoteza): wierzch, spodnie, nakrycie głowy, ułamek osób w długich szatach */
+const PAL={
+  sred:{top:[0x6b4e3a,0x7a6a55,0x8a3b2e,0x4a5a6e,0x5b5b4a,0x9a8a6a,0x3d4a3a],low:[0x4a3a2a,0x3a3a3a,0x5b4a3a],hat:[0x5a4a3a,0x7a6a55,0xd9d2c3,0x3a2a1a],robe:0.45},
+  xvii:{top:[0x8e2a2a,0x2a3a6a,0x2f5a3a,0x1d1d1d,0x6b2a4a,0xb08a3a,0x5a4a3a],low:[0x3a2a1a,0x2a2a2a,0x8e2a2a],hat:[0x1d1d1d,0x5a3a2a,0x6b4e3a],robe:0.55},
+  xviii:{top:[0x1d1d1d,0x3a3a5a,0x6a2a2a,0x2f4a3a,0x7a6a55,0x9a8a6a,0x4a3a5a],low:[0x2a2a2a,0x5b4a3a,0xd9d2c3],hat:[0x1d1d1d,0x2a2a2a,0x4a3a2a],robe:0.4},
+  czern:{top:[0x151515,0x1d1d1d,0x222222],low:[0x151515,0x1a1a1a],hat:[0x111111],robe:0.6},
+  gwardia:{top:[0x1f2f5a],low:[0x8e2a2a],hat:[0x111111],robe:0},
+  xix:{top:[0x5b5b5b,0x6b5a4a,0x3a3a3a,0x8a7a6a,0x4a4a5a,0x9a3a2a,0x2f3a4a],low:[0x3a3a3a,0x4a3a2a],hat:[0x2a2a2a,0xd9d2c3,0x8a3a2a],robe:0.5},
+  odbud:{top:[0x4a5060,0x3a3f4a,0x5b5b5b,0x2f3a4a,0x6b6b5a],low:[0x2a2f3a,0x3a3a3a],hat:[0x2a2a2a,0x5b5b5b],robe:0}};
+/* strefa ruchu: prostokąt placu minus przeszkody (prostokąty [x0,x1,z0,z1] i koła [x,z,r]) */
+function zone(o){
+  const rects=o.rects||[],circ=o.circles||[];
+  const free=(x,z)=>x>o.x[0]&&x<o.x[1]&&z>o.z[0]&&z<o.z[1]&&!rects.some(r=>x>r[0]-0.6&&x<r[1]+0.6&&z>r[2]-0.6&&z<r[3]+0.6)&&!circ.some(c=>Math.hypot(x-c[0],z-c[1])<c[2]);
+  return {free,
+    pick(R){for(let k=0;k<40;k++){const x=o.x[0]+R()*(o.x[1]-o.x[0]),z=o.z[0]+R()*(o.z[1]-o.z[0]);if(free(x,z))return [x,z];}return null;},
+    seg(x0,z0,x1,z1){for(let k=1;k<=12;k++){const t=k/12;if(!free(x0+(x1-x0)*t,z0+(z1-z0)*t))return false;}return true;}};
+}
+/* ścieżka (łamana) próbkowana po długości: at(s) → [x, z, kierunek] */
+function track(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const L=cum[cum.length-1];
+  return {L,at(s){s=Math.max(0,Math.min(L,s));let i=1;while(i<cum.length-1&&cum[i]<s)i++;const a=pts[i-1],b=pts[i],f=(s-cum[i-1])/((cum[i]-cum[i-1])||1);
+    return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.atan2(b[0]-a[0],b[1]-a[1])];}};}
+const faceTo=(x,z,tx,tz)=>Math.atan2(tx-x,tz-z);
+/* jedna scena z ludźmi: cfg.make(R,add) dodaje osoby; cfg.extra(g,R) dodaje rzeczy (karety, stragany…) i zwraca funkcję ruchu */
+function crowd(cfg){
+  const R=rng(hashStr(cfg.id)),A=[],pick=a=>a[Math.floor(R()*a.length)];
+  const add=(p,style=cfg.pal)=>{
+    const P=PAL[style];
+    p.style=style;p.sc=p.child?.66+R()*.12:.92+R()*.16;p.ph=R()*6.28;p.amp=0;p.h=p.h||0;
+    p.col=[pick(P.top),pick(P.low),pick(SKIN),pick(P.hat)];
+    p.female=p.robe!==false&&!['czern','gwardia','odbud'].includes(style)&&R()<.41;
+    p.frac=!p.female&&style==='xviii'&&cfg.from>=1764&&R()<.58;
+    p.robe=p.female||(!p.frac&&style!=='czern'&&(p.robe??(R()<P.robe)));
+    p.hair=pick([0x47312b,0x251d1b,0x825632,0x726050]);
+    p.beard=!p.child&&!p.female&&R()<.35;
+    p.sash=pick([0xb98035,0x953735,0xd3a358,0x593534]);
+    p.apron=pick([0xd4c19b,0xf2e5ce,0xa9aea1]);
+    p.brick=cfg.from===1817;
+    A.push(p);return p;
+  };
+  cfg.make(R,add);
+  const N=A.length,g=new THREE.Group();
+  const rig=atelier(g,{oval:26*N,limb:12*N,block:6*N,band:8*N,coat:N,skirt:3*N,brim:N});
+  const move=cfg.extra?cfg.extra(g,R):null;
+  const turn=(p,a,k)=>{let d=a-p.h;d=Math.atan2(Math.sin(d),Math.cos(d));p.h+=d*Math.min(1,k);};
+  const Z=cfg.zone;
+  function goal(p){ // nowy cel spaceru w strefie, osiągalny w linii prostej
+    for(let k=0;k<15;k++){const q=Z.pick(Math.random);if(q&&Z.seg(p.x,p.z,q[0],q[1])){p.tx=q[0];p.tz=q[1];return true;}}return false;}
+  function step(p,dt){
+    if(p.mode==='walk'){
+      if(p.tx==null||p.t>0){p.t=(p.t||0)-dt;p.amp+=(0-p.amp)*Math.min(1,dt*5);if(p.t<=0&&!goal(p))p.t=1;return;}
+      const dx=p.tx-p.x,dz=p.tz-p.z,d=Math.hypot(dx,dz);
+      if(d<0.3){p.tx=null;p.t=1+Math.random()*5;return;}
+      const st=Math.min(d,p.sp*dt);p.x+=dx/d*st;p.z+=dz/d*st;p.ph+=st*4.4/p.sc;turn(p,Math.atan2(dx,dz),dt*7);p.amp+=(0.5-p.amp)*Math.min(1,dt*5);}
+    else if(p.mode==='path'){p.s+=p.sp*dt;if(p.s>p.trk.L+p.gap)p.s-=p.trk.L+p.gap;
+      const [x,z,h]=p.trk.at(p.s),c=Math.cos(h),sn=Math.sin(h);p.x=x+c*p.d;p.z=z-sn*p.d;p.h=h;p.ph+=p.sp*dt*4.4/p.sc;p.amp=0.5;
+      p.hide=p.s<0||p.s>p.trk.L;}
+    else if(p.mode==='shuttle'){ // chodzi tam i z powrotem między a i b; niesie ładunek z a do b
+      const t=p.back?p.a:p.b,dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);
+      if(d<0.25){p.w=(p.w||0)+dt;p.amp*=0.8;if(p.w>p.pause){p.w=0;p.back=!p.back;p.carry=!p.back;}return;}
+      const st=Math.min(d,p.sp*dt);p.x+=dx/d*st;p.z+=dz/d*st;p.ph+=st*4.4/p.sc;turn(p,Math.atan2(dx,dz),dt*8);p.amp=0.5;}
+    else if(p.mode==='stand'||p.mode==='sit'){p.ph+=dt*.91;}
+  }
+  function update(dt){
+    const detail=HIGH&&camera.position.distanceTo(controls.target)<48;
+    rig.begin();
+    for(const p of A){
+      if(dt>0||p.mode==='path')step(p,dt);
+      person(rig,p,detail);
+    }
+    rig.end();
+    if(move)move(dt);
+  }
+  A.forEach(p=>{
+    if(p.mode==='walk'){p.sp=p.sp||1+R()*.5;p.t=R()*3;}
+    if(p.mode==='shuttle'){
+      const u=R()*.91;
+      p.x=p.a[0]+u*(p.b[0]-p.a[0]);p.z=p.a[1]+u*(p.b[1]-p.a[1]);
+      p.h=faceTo(p.x,p.z,...p.b);
+    }
+  });
+  update(0);
+  const part=formPart({id:cfg.id,from:cfg.from,to:cfg.to,order:3,label:cfg.label,cert:cfg.cert||'hip',anchor:cfg.anchor,actors:true},g);
+  g.traverse(o=>{if(o.isMesh&&o.material.transparent)o.castShadow=o.receiveShadow=false;});
+  let elapsed=0;
+  CROWDS.push({part,update(dt){
+    elapsed+=dt;
+    if(!HIGH&&elapsed<1/25)return;
+    update(elapsed);elapsed=0;
+  }});
+  return part;
+}
+/* przeszkody wspólne */
+const OB_RATUSZ=[-9,9,-11,8.2];
+const STALLS_A=[...Array(9).keys()].flatMap(i=>[-9,9].map(z=>[-20+i*5,z])); // drewniane kramy do 1429
+const STALLS_B=[...Array(6).keys()].flatMap(i=>[-13,13].map(z=>[-15+i*6,z])); // drewniane kramy 1429–1701
+const stallRects=(L)=>L.map(([x,z])=>[x-1.9,x+1.9,z-1.7,z+1.7]);
+const OB_KRAMY=[-28.5,28.5,-18,18];
+const PLAC={x:[-41,41],z:[-32,32]};
+const PREG=[22,31,-28,-22];
+// Rozstawienie towarów i scenki rodzajowe są hipotezą.
+function pair(add,x,z,h,child=false){
+  const dx=.62*Math.sin(h),dz=.62*Math.cos(h);
+  add({mode:'stand',x:x-dx,z:z-dz,h});
+  add({mode:'stand',x:x+dx,z:z+dz,h:h+Math.PI,child});
+}
+function market(g,stalls,kind){
+  const stand=atelier(g,{block:stalls.length*10,oval:stalls.length*20,band:stalls.length*6});
+  const b=stand.piece;
+  stalls.forEach(([x,z],i)=>{
+    const dir=Math.sign(z),depth=kind==='wood'?1.91:kind==='shops'?.59:0;
+    stand.origin(x,0,z+dir*depth,kind==='ring'?Math.atan2(x,z):dir>0?0:Math.PI);
+    if(depth){
+      b('block',0x70442a,0,.4,0,1.98,.8,.67);
+      b('block',0xb18554,0,.835,0,2.1,.09,.78);
+      if(kind==='wood'){
+        b('block',0x483128,0,1.48,-.396,2.5,1.24,.046);
+        for(let j=-2;j<=2;j++)b('block',j%2?0xd4bf99:0x9b4431,j*.52,2.15,.22,.52,.06,1.41,.2);
+      }
+    }
+    for(let j=0;j<3;j++){
+      const u=(j-1)*.62;
+      if(kind==='shops'||(i+j)%3===0){
+        for(let k=0;k<2;k++)b('band',[0x536e75,0x922e2a,0xb28949,0x62725a][(i+j+k)%4],u,1+k*.165,0,.18,.56,.18,0,0,Math.PI/2);
+      }else{
+        b('block',0x97683c,u,.963,0,.57,.16,.51);
+        for(let k=0;k<6;k++)b('oval',[0x983020,0xb29438,0x6a853a][j],u+(k%3-1)*.157,1.063,(k<3?-1:1)*.11,.16,.16,.17);
+      }
+    }
+  });
+  stand.end();
+  const dogs=atelier(g,{oval:14,limb:14,band:2});
+  let t=0;
+  return dt=>{
+    t+=dt;dogs.begin();
+    for(const s of [-1,1]){
+      const a=s*t*.54;
+      const col=s<0?0x9d6339:0x514339;
+      dogs.origin(s*(kind==='shops'?34:22)+Math.sin(a)*2.5,0,Math.cos(a)*2.5,(s>0?1:-1)*Math.PI/2+a);
+      const draw=dogs.piece;
+      draw('oval',col,0,.38,0,.265,.29,.69);
+      draw('oval',col,0,.545,.33,.239,.251,.27);
+      draw('oval',0xe0c69e,0,.51,.464,.154,.124,.193);
+      draw('oval',0x241914,0,.537,.554,.061,.05,.04);
+      draw('limb',col,0,.51,-.398,.064,.369,.068,-.57,.5*Math.sin(7*t));
+      draw('band',0xa3332e,0,.454,.278,.244,.04,.256,.52);
+      for(const side of [-1,1]){
+        draw('oval',0x432e21,side*.102,.542,.296,.073,.198,.125);
+        for(const z of [-1,1]){
+          const swing=side*z*Math.sin(10*t)*.55;
+          draw('limb',col,side*.083,.178,z*.213+swing*.15,.077,.359,.081,-swing);
+        }
+      }
+    }
+    dogs.end();
+  };
+}
+/* targ średniowieczny (dwie wersje, bo zmienia się układ kramów) */
+for(const [id,from,to,stalls,rects] of [['tlum-targ1',1300,1429,STALLS_A,[]],['tlum-targ2',1429,1580,STALLS_B,[OB_RATUSZ]],['tlum-targ3',1580,1701,STALLS_B,[OB_RATUSZ,PREG]]]){
+  const Z=zone(Object.assign({rects:rects.concat(stallRects(stalls))},PLAC));
+  crowd({id,from,to,pal:id==='tlum-targ3'?'xvii':'sred',zone:Z,anchor:[-26,4,22],
+    label:id==='tlum-targ3'?'Targ: kupcy i przechodnie (stroje, liczba osób: hipoteza)':'Targ przy kramach (stroje, liczba osób: hipoteza)',
+    extra:g=>market(g,stalls,'wood'),
+    make(R,add){
+      for(let i=0;i<40-stalls.length-6;i++){
+        const q=Z.pick(R);if(q)add({mode:'walk',x:q[0],z:q[1],h:R()*6.28,child:i%8===0});
+      }
+      for(const x of [-14,3,14])pair(add,x,19,.98,x===3);
+      stalls.forEach(([x,z])=>add({mode:'stand',x:x+.28,z:z+Math.sign(z)*2.87,h:z>0?Math.PI:0}));
+    }});
+}
+/* kuchnie magnackich kucharzy w czasie sejmów (Jarzębski 1643, za Zwierzem 2014) */
+{const g=new THREE.Group(),fire=new THREE.MeshStandardMaterial({color:0xff8a2a,emissive:0xff6a10,emissiveIntensity:1.6,roughness:1});
+ for(const z of [-8,8]){const X=-35;
+   for(let k=0;k<3;k++){const a=k/3*Math.PI*2,l=box(0.08,2.2,0.08,0x3a2a1a,X+Math.cos(a)*0.55,0,z+Math.sin(a)*0.55);l.rotation.z=Math.cos(a)*0.22;l.rotation.x=-Math.sin(a)*0.22;g.add(l);}
+   const pot=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,8,0,Math.PI*2,Math.PI/2,Math.PI/2),mat(0x1d1d1d,{rough:0.5,metal:0.5}));pot.position.set(X,1.1,z);g.add(pot);
+   const f=new THREE.Mesh(new THREE.ConeGeometry(0.35,0.7,7),fire);f.position.set(X,0.35,z);g.add(f);
+   for(let k=0;k<4;k++)g.add(box(0.6,0.15,0.15,0x4a3a2a,X+(k-1.5)*0.3,0,z+0.5));}
+ formPart({id:'kuchnie',from:1621,to:1701,order:2,label:'Kuchnie kucharzy w czasie sejmów (Jarzębski 1643)',cert:'prob',anchor:[-35,4,0]},g);
+ crowd({id:'kucharze',from:1621,to:1701,pal:'xvii',zone:zone(PLAC),anchor:[-35,3,-8],
+   make(R,add){for(const z of [-8,8])for(let k=0;k<3;k++){const a=k*2.1+0.5,x=-35+Math.cos(a)*1.4,zz=z+Math.sin(a)*1.4;add({mode:'stand',x,z:zz,h:faceTo(x,zz,-35,z),robe:false});}}});}
+/* kupcy i przechodnie przy kramach Tylmana */
+const Z_KRAMY=zone(Object.assign({rects:[OB_KRAMY,PREG]},PLAC));
+function kramyCrowd(id,from,to){
+  const shops=Array.from({length:14},(_,i)=>[-24+i*3.7,(i%2?1:-1)*17.2]);
+  const zoneWalk=from===1764?zone({...PLAC,rects:[OB_KRAMY,PREG,[-39,25,19,35]]}):Z_KRAMY;
+  crowd({id,from,to,pal:'xviii',zone:zoneWalk,anchor:[0,4,-24],label:'Kupcy i przechodnie przy kramach (hipoteza)',
+    extra:g=>market(g,shops,'shops'),
+    make(R,add){
+      for(let i=0;i<30;i++){
+        const q=zoneWalk.pick(R);if(q)add({mode:'walk',x:q[0],z:q[1],h:R()*6.28,child:i%11===0});
+      }
+      for(const x of [-18,-6,9])pair(add,x,-21.5,1.3,x===9);
+      for(const [x,z] of shops)add({mode:'stand',x,z:Math.sign(z)*18.84,h:z>0?Math.PI:0});
+    }});
+}
+kramyCrowd('tlum-kramy1',1701,1749);kramyCrowd('tlum-kramy2',1764,1781);
+/* Pożar według Żaryna za „Kurierem Polskim” 1749, nr 672.
+   Natężenie ognia, wiatr, kurz i zadymienie rozbiórki to hipoteza wizualna.
+   Płaszczyzny zawsze zwrócone do widza, wygaszane na końcu drogi. */
+function atmosphere(g,fire,sources=null){
+  const rnd=rng(fire?1749:1817),layers=[];
+  const geom=new THREE.PlaneGeometry(1,1);
+  function layer(kind,count){
+    const glow=kind!==0;
+    const material=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:glow?THREE.AdditiveBlending:THREE.NormalBlending,
+      uniforms:{time:{value:0},kind:{value:kind},dust:{value:fire?0:1}},
+      vertexShader:`
+        uniform float time,kind,dust;
+        varying vec2 v;
+        varying float age,seed;
+        void main(){
+          v=uv;
+          vec3 center=instanceMatrix[3].xyz;
+          seed=instanceMatrix[0].x;
+          float speed=kind<0.5?0.17:kind<1.5?1.13:0.47;
+          age=fract(time*speed*(0.78+0.43*seed)+seed*13.7);
+          float extent=instanceMatrix[1].y;
+          float drift=sin(9.0*seed+age*5.0);
+          vec2 size;
+          if(kind<0.5){
+            center+=vec3((drift+age*4.3)*age,age*extent,cos(seed*12.0+age)*age*2.0);
+            size=vec2(1.7+age*9.5)*(1.0-dust*0.49);
+          }else if(kind<1.5){
+            center+=vec3(drift*age*0.51,age*extent*0.62,0.0);
+            size=vec2(2.0,extent)*(1.0-age*0.71);
+          }else if(kind<2.5){
+            center+=vec3(drift*age*2.2+age*2.6,age*extent,age*cos(seed*50.0));
+            size=vec2(0.054,0.19)*(1.1-age*0.6);
+          }else{
+            size=vec2(extent*(1.0+0.07*sin(8.0*time+seed*9.0)));
+          }
+          vec4 eye=modelViewMatrix*vec4(center,1.0);
+          eye.xy+=position.xy*size;
+          gl_Position=projectionMatrix*eye;
+        }`,
+      fragmentShader:`
+        uniform float kind,dust,time;
+        varying vec2 v;
+        varying float age,seed;
+        void main(){
+          vec2 p=2.0*v-1.0;
+          p.x+=sin(p.y*6.0+seed*24.0-time*4.0)*0.084;
+          float a=max(0.0,1.0-dot(p,p));
+          float life=smoothstep(0.0,0.16,age)*(1.0-smoothstep(0.58,1.0,age));
+          vec3 col;
+          if(kind<0.5){
+            col=mix(vec3(0.115,0.098,0.09)+vec3(0.24*age+0.12*seed),vec3(0.79,0.68,0.54),dust);
+            a*=a*life*0.62;
+          }else if(kind<1.5){
+            col=mix(vec3(1.0,0.145,0.012),vec3(1.0,0.84,0.38),a*(1.0-age));
+            a*=a*life;
+          }else if(kind<2.5){
+            col=vec3(1.0,0.68,0.13);a*=life;
+          }else{
+            col=vec3(1.0,0.24,0.025);a*=a*a*0.52;
+          }
+          gl_FragColor=vec4(col,a);
+        }`
+    });
+    const m=inst(geom,material,count);
+    m.renderOrder=3+kind;g.add(m);layers.push({m,count});
+    for(let i=0;i<count;i++){
+      const tower=i%3===0,seed=.01+.98*rnd();
+      if(sources){
+        const [x,y,z]=sources[i%sources.length];
+        put(m,i,x+rnd()-.5,y,z+rnd()-.5,0,0,seed,(fire?13:1.75)*(.7+rnd()*.6),1);
+        continue;
+      }
+      const x=(rnd()-.5)*(fire&&tower?4.7:12),z=fire&&tower?-8.4+(rnd()-.5)*3:(rnd()-.5)*10;
+      const base=fire?(tower?17.9:5.1):.56;
+      const height=kind===0?(fire?14:3.3):kind===1?4.9:kind===2?10:12;
+      put(m,i,x,base+(kind===3?1.6:0),z,0,0,seed,height*(.76+rnd()*.55),1);
+    }
+  }
+  layer(0,fire?100:64);
+  if(fire&&!sources){layer(1,136);layer(2,118);layer(3,8);}
+  let time=0;
+  return dt=>{
+    time+=dt;
+    for(const {m,count} of layers){
+      m.count=HIGH?count:Math.ceil(.43*count);
+      m.material.uniforms.time.value=time;
+    }
+  };
+}
+/* pożar 1749: kupcy wynoszą towary, gwardia koronna (Żaryn 1953 za „Kurierem Polskim” 1749) */
+crowd({id:'pozar-1749',from:1749,to:1750,pal:'xviii',zone:Z_KRAMY,anchor:[0,5,-27],cert:'src',label:'Pożar 1749: kupcy ratują towary, gwardia koronna',
+  make(R,add){for(let i=0;i<26;i++){const side=i%4,u=-22+R()*44,v=-14+R()*28;
+      const a=side<2?[u,(side?1:-1)*18.4]:[(side===2?1:-1)*28.9,v],b=side<2?[u+(R()-0.5)*6,(side?1:-1)*31]:[(side===2?1:-1)*39,v+(R()-0.5)*6];
+      add({mode:'shuttle',x:a[0],z:a[1],a,b,sp:2.4+R()*0.8,pause:0.6+R(),carry:true,loadCol:[0x8a6a42,0x6a3a2a,0xb08a5a][(R()*3)|0]});}
+    for(let i=0;i<12;i++){const x=-16.5+i*3,z=-24;add({mode:'stand',x,z,h:0,robe:false},'gwardia');}},
+  extra:g=>atmosphere(g,true)});
+/* hołd miast dla Stanisława Augusta 1764: dekoracja Zuga (Żaryn 1953, ryc. 130) – układ: hipoteza */
+{const g=new THREE.Group(),ST=0xe7dcc4,RED=0x8e2a2a,TX=0,TZ=20.8;
+ g.add(box(5,0.6,3,ST,TX,0,TZ),box(1.4,1.6,1.0,RED,TX,0.6,TZ+0.2));
+ for(const [x,z] of [[-2,-1.2],[2,-1.2],[-2,1.2],[2,1.2]])g.add(box(0.18,3.6,0.18,0xc9a24a,TX+x,0.6,TZ+z));
+ g.add(box(4.6,0.3,2.8,RED,TX,4.2,TZ));
+ for(let r=0;r<4;r++){const rad=7+r*1.6;for(let k=0;k<9;k++){const a=Math.PI*(0.18+0.64*k/8),x=TX+Math.cos(a)*rad*1.6,z=TZ+Math.sin(a)*rad*0.9;
+   const b=box(2.6,0.45+r*0.35,0.7,0x8a6a42,x,0,z);b.rotation.y=Math.atan2(TX-x,TZ-z);g.add(b);}}
+ for(const xs of [-1,1])for(let k=0;k<5;k++){const x=xs*(9+k*3);g.add(box(0.5,4.2,0.5,ST,x,0,34.2));if(k<4)g.add(box(3.0,0.6,0.6,ST,x+xs*1.5,4.2,34.2));}
+ const gate=new THREE.Group();gate.add(box(1.4,7,1.6,ST,-2.6,0,0),box(1.4,7,1.6,ST,2.6,0,0),box(6.6,1.6,1.8,ST,0,7,0));
+ const ped=new THREE.Mesh(gable(6.6,1.8,1.6,'z'),mat(ST));ped.position.y=8.6;gate.add(ped);gate.position.set(-36,0,24);gate.rotation.y=Math.PI/2;g.add(gate);
+ formPart({id:'hold-1764',from:1764,to:1781,order:2,label:'Hołd miast 1764: dekoracja Zuga (układ: hipoteza)',cert:'prob',anchor:[0,7,TZ]},g);
+ crowd({id:'hold-ludzie',from:1764,to:1781,pal:'xviii',zone:zone(PLAC),anchor:[12,3,29],label:'Delegaci miast i widzowie (liczba osób: hipoteza)',
+   make(R,add){
+     for(let r=0;r<4;r++)for(let k=0;k<9;k++){
+       const a=Math.PI*(.18+.64*k/8),rad=7+r*1.6,x=TX+Math.cos(a)*rad*1.6,z=TZ+Math.sin(a)*rad*.9;
+       add({mode:'sit',seat:r*.35,x,z,h:faceTo(x,z,TX,TZ)});
+     }
+     for(let i=0;i<24;i++){
+       const x=-28+i*2.4,z=32.4+R()*.8;add({mode:'stand',x,z,h:faceTo(x,z,TX,TZ)});
+     }}});
+}
+// Osie kół, dyszle, uprząż i chód koni – interpretacja plastyczna.
+function coaches(g,trk){
+  const rig=atelier(g,{oval:420,block:400,limb:200,band:128,rim:32,coat:8,brim:8});
+  const b=rig.piece,black=0x211e21,wood=0x552c23,brass=0xc39a54,leather=0x32221b;
+  const drivers=Array.from({length:8},()=>({
+    mode:'sit',seat:1.04,style:'czern',col:[0x302d33,black,0xc89072,black],
+    hair:leather,amp:0,sc:.94
+  }));
+  let t=0;
+  return dt=>{
+    t+=dt;rig.begin();
+    for(let i=0;i<8;i++){
+      const s=(t*1.25+i*trk.L/8+1.6)%trk.L;
+      const [x,z]=trk.at(s),[ax,az]=trk.at(s-1.1),[bx,bz]=trk.at(s+1.9);
+      const h=faceTo(ax,az,bx,bz),phase=s*4.8+i,bob=.036*Math.sin(phase*2);
+      const bay=[0x56372b,0x382a26,0x79503a,0x312826][i%4];
+      rig.origin(x,0,z,h);
+      b('block',black,0,.81,-.44,1.31,.26,2.1);
+      b('block',0x342531,0,1.27,-.67,1.24,.82,1.48);
+      b('block',0x647078,0,1.854,-.67,1.17,.54,1.37);
+      b('block',black,0,2.16,-.67,1.35,.17,1.56);
+      b('block',brass,0,1.62,-.67,1.26,.052,1.49);
+      b('block',wood,0,1.41,.4,1.01,.14,.53);
+      for(const side of [-1,1]){
+        for(const u of [-1.34,-.67,0])b('block',black,side*.584,1.85,u,.08,.56,.08);
+        b('block',leather,side*.37,.984,1.46,.057,.063,2.34);
+        b('block',leather,side*.23,1.567,1.93,.031,.023,2.32,-.13);
+        for(const rear of [0,1]){
+          const r=rear?.57:.416,u=rear?-1.17:.29;
+          b('rim',wood,side*.729,r,u,2*r,2*r,2*r,0,Math.PI/2);
+          b('oval',brass,side*.729,r,u,.174,.179,.179);
+          const n=HIGH?6:3;
+          for(let j=0;j<n;j++)b('block',wood,side*.729,r,u,.043,2*r,.039,s/r+j*Math.PI/n);
+        }
+      }
+      b('oval',bay,0,1.17+bob,2.03,.675,.809,1.76);
+      b('oval',bay,0,1.17+bob,1.51,.71,.819,.837);
+      b('oval',bay,0,1.563+bob,2.594,.417,1.15,.569,.53);
+      b('oval',black,0,1.627+bob,2.407,.236,1.057,.287,.51);
+      b('oval',bay,0,1.84+bob,2.999,.346,.431,.805,.63);
+      b('oval',black,0,1.633+bob,3.257,.28,.249,.265,.62);
+      b('band',leather,0,1.735+bob,3.155,.347,.069,.407,-.94);
+      b('band',leather,0,1.176+bob,2.301,.704,.097,.823,Math.PI/2);
+      b('oval',black,.08*Math.sin(phase),.98,1.066,.165,.96,.252,.24);
+      for(const side of [-1,1]){
+        b('limb',bay,side*.112,2.125+bob,2.904,.092,.241,.124,-.18);
+        b('oval',black,side*.162,1.939+bob,2.993,.046,.054,.072);
+        for(const front of [-1,1]){
+          const v=phase+(side===1?Math.PI:0)+(front===1?1.57:0);
+          const stride=.26*Math.sin(v),lift=.19*Math.max(0,Math.cos(v));
+          const u=2.03+front*.5,knee=u+stride*.52+front*(.07+lift*.51),foot=u+stride;
+          const ky=.519+lift*.45,fy=.118+lift;
+          b('limb',bay,side*.205,(1.13+ky)/2,(u+knee)/2,.217,Math.hypot(1.13-ky,knee-u)+.09,.254,-Math.atan2(knee-u,1.13-ky));
+          b('limb',leather,side*.205,(ky+fy)/2,(knee+foot)/2,.122,Math.hypot(ky-fy,foot-knee)+.07,.132,-Math.atan2(foot-knee,ky-fy));
+          b('oval',black,side*.205,fy-.042,foot+.021,.145,.154,.207);
+        }
+      }
+      const driver=drivers[i];
+      Object.assign(driver,{x:x+.41*Math.sin(h),z:z+.41*Math.cos(h),h,ph:phase*.36});
+      person(rig,driver,HIGH);
+    }
+    rig.end();
+  };
+}
+/* czarna procesja 2 XII 1789 (Zwierz 2014, przyp. 21): karety i delegaci w czerni od kramów ku Zamkowi */
+{const trk=track([[29.5,0],[32,0],[34,.65],[35.5,2],[36,4],[36,23],[36.6,25.8],[38.1,28.2],[42.5,33]]);
+ crowd({id:'procesja-1789',from:1789,to:1794,pal:'czern',zone:zone(PLAC),anchor:[36,5,12],cert:'src',label:'Czarna procesja 1789 (liczba karet i postaci: hipoteza)',
+   make(R,add){for(let i=0;i<50;i++)add({mode:'path',trk,s:(i>>1)*trk.L/25,gap:0,sp:1.25,d:(i%2?1:-1)*1.73,x:0,z:0});
+     for(let i=0;i<34;i++){const s=R()*trk.L,[x,z,h]=trk.at(s),sd=i%2?1:-1,c=Math.cos(h),sn=Math.sin(h),xx=x+c*sd*3.2,zz=z-sn*sd*3.2;
+       if(Math.abs(xx)<44&&Math.abs(zz)<35.5&&!(Math.abs(xx)<29&&Math.abs(zz)<18.5))add({mode:'stand',x:xx,z:zz,h:faceTo(xx,zz,x,z),raise:R()<0.2},'xviii');}},
+   extra:g=>coaches(g,trk)});
+}
+/* egzekucja 9 V 1794: tłum wokół szubienic (Zahorski 1967; Norblin) – bez przedstawiania skazanych */
+crowd({id:'egzekucja-1794',from:1794,to:1795,pal:'xviii',zone:zone(PLAC),anchor:[-14,4,30],cert:'src',label:'Tłum na Rynku w maju 1794',
+  make(R,add){const placed=[];
+    for(let k=0;k<600&&placed.length<120;k++){
+      const x=-30+R()*60,z=19.4+R()*14.5;
+      if(Math.abs(x)<9.5&&z>22.5&&z<29.5||placed.some(p=>Math.hypot(p.x-x,p.z-z)<.79))continue;
+      placed.push(add({mode:'stand',x,z,h:faceTo(x,z,0,26),raise:R()<.12}));
+    }}});
+/* rozbiórka ratusza VII 1817 (Żaryn 1953; Pela 2001: ekipa Michała Różyckiego) */
+{const g=new THREE.Group(),B=0x9b4631;
+ // Odłamki lekko zachodzą na siebie, a najwyższe warstwy skupiają się przy środku.
+ const debris=atelier(g,{block:410,rim:2,band:2}),b=debris.piece,R=rng(1817);
+ debris.origin(0,0,0,0);
+ for(const [x,z,r,h] of [[-3,-2,2.6,1.6],[3.2,1.5,2.2,1.3],[0,-5.5,1.8,1.1]]){
+   const c=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),mat(0x875341,{rough:1}));
+   c.position.set(x,h/2,z);c.rotation.y=x;g.add(c);
+   for(let i=0;i<120;i++){
+     const a=R()*Math.PI*2,u=R();
+     b('block',[B,0xb55a39,0x793c2c,0xb79777][i%4],x+Math.cos(a)*u*r,h*(1-u)*.91+.06,z+Math.sin(a)*u*r,.21+.23*R(),.153,.214,R()-.5,a,R()-.5);
+   }
+ }
+ for(const side of [-1,1]){
+   debris.origin(side*8.6,0,-2.8,side*1.1);
+   b('rim',0x34281c,0,.298,.54,.595,.595,.595,0,Math.PI/2);
+   b('band',0x60452f,0,.298,.54,.13,.22,.13,0,0,Math.PI/2);
+   for(let k=0;k<4;k++)b('block',0x60452f,0,.298,.54,.045,.58,.041,k*Math.PI/4);
+   b('block',0x875739,0,.57,0,.66,.08,.91);
+   for(const s of [-1,1]){
+     b('block',0x633f29,s*.24,.535,-.28,.07,.07,1.57,.14);
+     b('block',0x77492d,s*.29,.706,0,.06,.32,.89,0,0,-s*.24);
+     b('block',0x623e27,s*.22,.28,-.35,.067,.57,.07,.09);
+     b('block',0x825232,0,.706,s*.43,.65,.31,.06,s*.25);
+   }
+   for(let j=0;j<7;j++)b('block',B,(j%2-.5)*.24,.68+.14*(j%3),R()*.53-.25,.22,.14,.23,.1,R());
+ }
+ debris.end();
+ for(let k=0;k<4;k++)g.add(box(1.6,0.9,0.8,brickWallMat(B,[1,1]),-8+k*2.2,0,5.2));
+ formPart({id:'rozbiorka-1817',from:1817,to:1855,order:2,label:'Rozbiórka ratusza, VII 1817 (ekipa M. Różyckiego)',cert:'src',anchor:[0,5,0]},g);
+ crowd({id:'robotnicy-1817',extra:g=>atmosphere(g,false),from:1817,to:1855,pal:'xix',zone:zone(PLAC),anchor:[-5,3,-3],
+   make(R,add){for(let i=0;i<12;i++){const a=[[-3,-2],[3.2,1.5],[0,-5.5]][i%3],p=[a[0]+(R()-0.5)*3,a[1]+(R()-0.5)*1.5],q=[-8+(i%4)*2.2,4.2];
+     add({mode:'shuttle',x:p[0],z:p[1],a:p,b:q,sp:1.1+R()*0.3,pause:1.5+R()*2,carry:true,robe:false,loadCol:0x9b4631});}}});}
+/* targowisko wokół Syrenki 1855–1912 (Zwierz 2014) */
+{const g=new THREE.Group(),CAN=[0xd9d2c3,0xb6784f,0x8ea1b0,0xc8a24a],ST=[];
+ for(let k=0;k<16;k++){const a=k/16*Math.PI*2+0.1,x=Math.cos(a)*12.5,z=Math.sin(a)*12.5*0.85,s=new THREE.Group();
+   s.add(box(2.4,0.9,1.0,stallMat,0,0,0));for(const xx of [-1.1,1.1])s.add(box(0.08,2.2,0.08,0x4a3a2a,xx,0,-0.45));
+   const aw=box(2.7,0.06,1.6,CAN[k%4],0,2.2,0.1);aw.rotation.x=0.25;s.add(aw);
+   s.position.set(x,0,z);s.rotation.y=Math.atan2(x,z);g.add(s);ST.push([x,z]);}
+ formPart({id:'targowisko-1855',from:1855,to:1912,order:2,label:'Codzienne targowisko (do 1911–1912)',cert:'src',anchor:[13,4,-3]},g);
+ const Z=zone(Object.assign({circles:[[0,0,14.2]]},PLAC));
+ crowd({id:'targ-1855',from:1855,to:1912,pal:'xix',zone:Z,anchor:[-20,3,18],label:'Przekupnie i kupujący (stroje, liczba osób: hipoteza)',
+   extra:g=>market(g,ST,'ring'),
+   make(R,add){
+     for(let i=0;i<28;i++){
+       const q=Z.pick(R);if(q)add({mode:'walk',x:q[0],z:q[1],h:R()*6.28,child:i%7===0});
+     }
+     for(const x of [-13,-5,6,12])pair(add,x,15.5,1.1,x===6);
+     ST.forEach(([x,z],k)=>{const f=0.86;add({mode:'stand',x:x*f,z:z*f,h:faceTo(x*f,z*f,x*2,z*2)});if(k%2)add({mode:'stand',x:x*1.13,z:z*1.13,h:faceTo(x*1.13,z*1.13,x,z)});});}});}
+/* 1944. Cała inscenizacja, w tym zarys zniszczeń, jest hipotezą.
+   Jeden obrys na mur. Ościeża i korona powstają przy wyciąganiu obrysu,
+   a przez otwory widać wnętrze kamienicy i niebo. */
+function ruinedFronts(g,props,R){
+  const walls=[],windows=[],thick=.46,storey=3.45;
+  const masonry=new THREE.MeshStandardMaterial({
+    map:BRICKWALL.map,bumpMap:BRICKWALL.rg,bumpScale:.023,vertexColors:true,roughness:1
+  });
+  const brick=[0xb17a5b,0x956352,0xb39881,0xa86950,0x987d68];
+  function wall(parent,width,height,x,z,yaw,bays=0){
+    const outline=new THREE.Shape(),left=-width/2,segments=Math.ceil(width/.31),step=width/segments;
+    outline.moveTo(left,0);
+    outline.lineTo(-left,0);
+    // Nierówne odcinki zachowanego muru, z wyrwami nad ostatnią kondygnacją.
+    const notch=(R()-.5)*width;
+    for(let i=0;i<segments;i++){
+      const u=-left-i*step;
+      const ridge=height+Math.floor(4*R()+Math.min(11,Math.abs(u-notch)*4))*.105;
+      outline.lineTo(u,ridge);
+      outline.lineTo(i===segments-1?left:-left-(i+1)*step,ridge);
+    }
+    outline.closePath();
+    const lintels=[];
+    for(let k=0;k<bays;k++){
+      const cx=left+(k+.5)*width/bays,half=Math.min(.72,width/bays*.265);
+      for(let f=0;f*storey+2.86<height;f++){
+        const sill=f*storey+(k===0&&f===0?.08:.84),top=f*storey+2.69;
+        const hole=new THREE.Path();
+        hole.moveTo(cx-half,sill);hole.lineTo(cx-half,top);
+        hole.lineTo(cx+half,top);hole.lineTo(cx+half,sill);hole.closePath();
+        outline.holes.push(hole);
+        lintels.push([cx,top,half]);
+      }
+    }
+    const geo=new THREE.ExtrudeGeometry(outline,{depth:thick,bevelEnabled:false});
+    const {position:p,normal:n,uv}=geo.attributes,colors=[];
+    const tint=dye(brick[Math.floor(R()*brick.length)]);
+    for(let i=0;i<p.count;i++){
+      const u=p.getX(i),v=p.getY(i),d=p.getZ(i);
+      // Skala cegieł jest stała także na ościeżach. Osmalenia barwią sam mur.
+      uv.setXY(i,(Math.abs(n.getX(i))>.5?d:u)/2,(Math.abs(n.getY(i))>.5?d:v)/2);
+      let light=v>height-.01?.32+.22*Math.sin(5*u)**2:v<.15?.53:1;
+      if(lintels.some(([cx,y,a])=>Math.abs(v-y)<.01&&Math.abs(u-cx)<a+.01))light=.19;
+      if(d>.4)light*=.64;
+      colors.push(tint.r*light,tint.g*light,tint.b*light);
+    }
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    geo.rotateY(yaw);geo.translate(x,0,z);geo.rotateY(parent.rotation.y);
+    geo.translate(parent.position.x,0,parent.position.z);
+    walls.push(geo);
+  }
+  SIDES.forEach((sd,si)=>{
+    const dx=(sd.b[0]-sd.a[0])/sd.n,dz=(sd.b[1]-sd.a[1])/sd.n;
+    const w=Math.hypot(dx,dz)-.14,cols=Math.max(2,Math.round(w/2.5));
+    const house=new THREE.Group();
+    for(let i=0;i<sd.n;i++){
+      house.position.set(sd.a[0]+dx*(i+.5),0,sd.a[1]+dz*(i+.5));
+      house.rotation.y=sd.rot;
+      house.translateZ(-R()*.28);
+      const occupied=(si===3&&i===7)||(si===1&&i===1)||(si===0&&i===4);
+      const floors=occupied?3:1+Math.floor(R()*4),depth=8+R()*4;
+      wall(house,w,storey*floors-.32,0,0,0,cols);
+      wall(house,w,1.3+R()*3.8,0,depth,0,cols);
+      props.origin(house.position.x,0,house.position.z,sd.rot);
+      for(const side of [-1,1]){
+        const h=storey*(.45+R()*(floors-.4));
+        wall(house,depth-thick,h,side*w/2,(depth+thick)/2,-side*Math.PI/2);
+        for(let y=storey;y<h;y+=storey){
+          const length=1+R()*w*.42;
+          props.piece('block',0x342923,side*(w-length)/2,y-.14,depth*.53,length,.22,.21,0,0,side*R()*.25);
+        }
+      }
+      for(let f=1;f<floors;f++){
+        const y=f*storey;
+        props.piece('block',0x453731,0,y-.12,1.08,w-.6,.24,1.28);
+        for(let j=0;j<cols;j++){
+          const len=2+R()*3;
+          props.piece('block',0x261e1b,(j+.5)*w/cols-w/2,y-.31,len/2+.45,.2,.21,len,R()*.23);
+        }
+      }
+      if(occupied){
+        house.updateMatrixWorld(true);
+        const p=house.localToWorld(new THREE.Vector3(w*(1.5/cols-.5),storey,.63));
+        windows.push([p.x,p.y,p.z,sd.rot+Math.PI]);
+      }
+      pile(props,R,0,-1.7,w*.45,1.6,.7+R()*.74,66);
+      pile(props,R,0,depth*.56,w*.36,2.4,.84,36);
+    }
+  });
+  // Wszystkie pierzeje korzystają z jednego bufora i jednego materiału.
+  const merged=new THREE.BufferGeometry();
+  for(const key of ['position','normal','uv','color']){
+    const arrays=walls.map(w=>w.attributes[key].array);
+    const data=new Float32Array(arrays.reduce((n,a)=>n+a.length,0));
+    let offset=0;
+    for(const a of arrays){data.set(a,offset);offset+=a.length;}
+    merged.setAttribute(key,new THREE.BufferAttribute(data,key==='uv'?2:3));
+  }
+  g.add(new THREE.Mesh(merged,masonry));
+  return windows;
+}
+function pile(props,R,x,z,w,d,height,count){
+  const shades=[0x9e5037,0x7d4639,0xc5825a,0x65443a,0xb3a38e,0x6a6259];
+  // Rdzeń podtrzymuje odłamki także przy oglądaniu z poziomu bruku.
+  props.piece('heap',0x624a3d,x,height*.5,z,w*2.08,height,d*2.08);
+  for(let i=0;i<count;i++){
+    const a=R()*Math.PI*2,r=Math.sqrt(R()),core=i<count*.23;
+    const size=core?.7+R()*.55:.23+R()*.24;
+    const y=height*(1-r)*(core?.63:1)+.04;
+    props.piece('block',shades[Math.floor(R()*shades.length)],x+w*r*Math.cos(a),y,z+d*r*Math.sin(a),
+      size,size*(core?.74:.42),size*(core?.91:.58),R()-.5,a,R()-.5);
+  }
+}
+function shellHoles(g,props,R){
+  // Osobny bruk z otworami. Krawędź leja i brzeg otworu mają te same wierzchołki.
+  const shape=new THREE.Shape(),points=[],colors=[];
+  shape.moveTo(-1400,-1400);shape.lineTo(1400,-1400);shape.lineTo(1400,1400);shape.lineTo(-1400,1400);shape.closePath();
+  for(const [x,z,r] of [[-26,23,2],[-37,15,1.5],[-5,5,3],[16,-6,2.3],[31,22,1.9],[8,-21,1.7],[-31,-8,2.4]]){
+    const hole=new THREE.Path(),rim=[];
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9,d=r*(.87+.22*R()),dx=d*Math.cos(a),dz=d*Math.sin(a);
+      if(i)hole.lineTo(x+dx,-z-dz);else hole.moveTo(x+dx,-z-dz);
+      const spread=1.09+.13*R();
+      rim.push([[x+spread*dx,.017,z+spread*dz],[x+dx,.01,z+dz],[x+.78*dx,.11+R()*.19,z+.78*dz],[x+.39*dx,-r*.23,z+.39*dz],[x,-r*.3,z]]);
+      props.piece('block',0x796959,x+dx,.085,z+dz,.31,.2,.29,R(),a);
+    }
+    hole.closePath();shape.holes.push(hole);
+    const tints=[0x736356,0x887563,0x645244,0x362b26,0x201c1a].map(dye);
+    function vertex(row,k){points.push(...row[k]);tints[k].toArray(colors,colors.length);}
+    rim.forEach((a,i)=>{
+      const b=rim[(i+1)%rim.length];
+      for(let k=0;k<4;k++){
+        vertex(a,k);vertex(a,k+1);vertex(b,k);
+        if(k<3){vertex(b,k);vertex(a,k+1);vertex(b,k+1);}
+      }
+    });
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const street=new THREE.Mesh(rynekUV(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2)),paveMat);
+  street.position.y=.01;
+  // Pas wyrzuconej ziemi tuż nad brukiem ma własne przesunięcie głębokości.
+  const earth=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  g.add(street,new THREE.Mesh(geo,earth));
+}
+function barricade(props,R,x,z,yaw){
+  props.origin(x,0,z,yaw);
+  const b=props.piece;
+  for(let i=-6;i<=6;i++){
+    const rows=Math.abs(i)<2?3:4+Math.floor(R()*2);
+    for(let j=0;j<rows;j++){
+      b('block',j%2?0x918b82:0xb1a999,i*.69+(R()-.5)*.24,.106+j*.198,R()*.23,
+        .68,.19,.68,R()*.14,R()*.32-.16,R()*.16-.08);
+    }
+    b('block',0x776e62,i*.72,.28,.63,.61,.12,.76,.53+R()*.38,R()*.38);
+  }
+  for(const s of [-1,1]){
+    b('block',0x694229,s*2.7,.91,.36,3.8,.22,.21,.15,.13,-s*.2);
+    b('block',0x443329,s*2.4,.74,.62,3.2,.19,.24,0,-.17,s*.36);
+  }
+  // Przewrócony wóz, koła ze szprychami i wystające dyszle.
+  for(let j=0;j<6;j++)b('block',0x80502e,3.46,.18+j*.22,-.57,2.7,.2,.12,.12);
+  for(const s of [-1,1]){
+    const u=3.46+s*.96;
+    b('block',0x513728,u,.71,-.68,.12,1.56,.14);
+    b('rim',0x2a2520,u,1.05,-.89,1.07,1.07,1.07);
+    b('band',0x745038,u,1.05,-.89,.2,.34,.2,Math.PI/2);
+    for(let k=0;k<6;k++)b('block',0x775035,u,1.05,-.89,.046,1.04,.055,0,0,k*Math.PI/6);
+    b('block',0x7d5534,1.78,.74+s*.31,-.77,3.7,.104,.11,0,0,.24);
+  }
+}
+function tank(rig,x,z,yaw,travel){
+  const b=rig.piece,steel=0x5c6051,edge=0x777967,track=0x302d28;
+  rig.origin(x,0,z,yaw);
+  for(const s of [-1,1]){
+    b('block',track,s*1.25,.56,0,.56,1,4.92);
+    b('block',edge,s*1.29,1.18,0,.68,.13,5.48);
+    for(let k=0;k<7;k++){
+      const u=(k-3)*.755;
+      b('band',steel,s*1.53,.54,u,.74,.13,.74,0,0,Math.PI/2);
+      b('band',edge,s*1.607,.54,u,.32,.09,.32,0,0,Math.PI/2);
+    }
+    if(HIGH)for(let k=0;k<21;k++){
+      const u=-2.43+k*.23+(travel%.23);
+      b('block',0x484338,s*1.25,.073,u,.59,.14,.164);
+    }
+    b('block',track,s*1.25,.71,2.42,.57,.99,.32,.42);
+    b('band',0xc1ac80,s*1.04,1.36,2.35,.2,.13,.2,Math.PI/2);
+  }
+  b('block',steel,0,1.05,0,2.48,1.03,4.82);
+  b('block',edge,0,1.28,2.39,2.44,.2,.94,.85);
+  b('band',track,0,1.59,0,2.24,.16,2.24);
+  b('limb',steel,0,2.03,0,2.38,.83,2.77,Math.PI);
+  b('band',edge,0,2.47,0,1.77,.08,2.05);
+  b('band',steel,-.34,2.61,-.23,.74,.24,.74);
+  b('block',0x44483d,0,2.02,1.02,1.03,.59,.48);
+  b('band',steel,0,2.08,2.64,.18,3.19,.18,Math.PI/2);
+  b('band',track,0,2.08,4.21,.23,.27,.23,Math.PI/2);
+}
+function fighter(rig,i,x,base,z,yaw,time,insurgent,stride,flash){
+  const b=rig.piece,phase=time*2.1+i*3.8;
+  const camo=insurgent&&i%3===0,helmet=!insurgent||i%2===0;
+  const cloth=insurgent?(camo?0x777353:[0x715242,0x35485b,0x988369,0x554340][i%4]):0x586359;
+  const trousers=insurgent?0x403d3a:0x4c564c,boot=0x2f2721,skin=SKIN[i%SKIN.length];
+  const pace=Math.min(1,Math.exp(-time/16)*3);
+  const swing=Math.sin(stride*4.9+i)*.26*pace,duck=insurgent?.16*(1+Math.sin(phase)):.026*Math.abs(swing);
+  const y=.89-duck,aim=y+.475+.035*Math.sin(phase);
+  rig.origin(x,base,z,yaw);
+  for(const s of [-1,1]){
+    const step=insurgent?s*.17:s*swing,knee=.09+duck*.59+step*.42;
+    const foot=.085+(insurgent?0:Math.max(0,s*Math.cos(stride*4.9+i))*.09*pace);
+    b('oval',boot,s*.115,foot,step+.05,.16,.16,.32);
+    b('limb',trousers,s*.115,y*.76,knee/2,.187,Math.hypot(y*.48,knee)+.07,.2,-Math.atan2(knee,y*.48));
+    b('limb',trousers,s*.115,(foot+y*.52)/2,(knee+step)/2,.144,Math.hypot(y*.52-foot,knee-step)+.045,.16,Math.atan2(knee-step,y*.52-foot));
+  }
+  b('coat',cloth,0,y+.275,.045,.48,.68,.334,.14);
+  b('band',boot,0,y+.142,.032,.432,.076,.326,.14);
+  b('block',0x634931,0,y+.34,-.142,.29,.315,.142,.14);
+  if(HIGH){
+    b('block',0x49362a,0,y+.397,-.216,.3,.117,.023);
+    for(const s of [-1,1]){
+      b('block',0x896843,s*.095,y+.335,-.228,.034,.262,.015);
+      b('block',0x453526,s*.119,y+.509,.016,.045,.086,.306,.16);
+    }
+  }
+  if(camo)for(let j=0;j<9;j++){
+    const a=j*2.4;
+    b('oval',j%2?0x454b35:0x9f8052,.202*Math.cos(a),y+.21+j*.04,.05+.149*Math.sin(a),.111,.086,.093);
+  }
+  b('band',skin,0,y+.61,.105,.15,.154,.153);
+  b('oval',skin,0,y+.747,.147,.245,.303,.258,.1);
+  b('oval',boot,0,y+.78,.095,.259,.26,.221);
+  if(helmet){
+    b('oval',0x42483d,0,y+.854,.127,.319,.242,.337);
+    b('band',0x383e35,0,y+.802,.12,.349,.067,.37);
+  }else{
+    b('oval',cloth,0,y+.867,.131,.29,.115,.314);
+    b('block',boot,0,y+.833,.269,.195,.024,.164,.1);
+  }
+  for(const s of [-1,1]){
+    const reach=s===1?.277:.568;
+    b('limb',cloth,s*.227,y+.396,.173,.172,.34,.172,-.81);
+    b('limb',cloth,s*.145,y+.378,(reach+.278)/2,.14,.306,.14,-1.12,-s*.69);
+    b('oval',skin,s*.061,aim-.042,reach,.125,.121,.156);
+    if(insurgent&&s===-1){
+      for(const k of [-1,1])b('band',k>0?0xfffcf2:0xe12226,s*.227,y+.4+k*.025,.17-k*.026,.184,.053,.184,-.81);
+    }
+  }
+  b('block',0x73442a,.033,aim,.39,.083,.105,.65);
+  b('band',0x302e2b,.033,aim+.033,.854,.052,.595,.052,Math.PI/2);
+  if(time>0&&!reduceMotion&&(time+i*1.738)%9.71<.092)flash(x,base+aim+.033,z,yaw,1.19,.24);
+}
+function uprising(){
+  const g=new THREE.Group(),R=rng(1944);
+  const props=atelier(g,{block:6500,heap:90,band:8,rim:8});
+  const windows=ruinedFronts(g,props,R);
+  props.origin(0,0,0,0);
+  shellHoles(g,props,R);
+  for(const [x,z] of [[-33,19],[-21,25],[-7,-18],[5,11],[15,26],[28,-11],[39,1],[9,-4],[-39,-13]]){
+    pile(props,R,x,z,2.6,1.73,1.1,94);
+  }
+  const lines=[[-34.2,29.3,2.63],[37.6,29.7,-2.46]];
+  for(const line of lines)barricade(props,R,...line);
+  props.end();
+  const moving=atelier(g,{block:360,band:280,oval:240,limb:195,coat:32});
+  const flashes=inst(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:0xffe6a1,toneMapped:false}),32);
+  g.add(flashes);
+  function flash(x,y,z,yaw,d,size){
+    put(flashes,flashes.count++,x+Math.sin(yaw)*d,y,z+Math.cos(yaw)*d,yaw,0,size*.38,size*.38,size);
+  }
+  const smoke=atmosphere(g,true,[[-38,1,19],[-6,.6,-19],[37,.6,1],[14,2,35],[-44,4,-13]]);
+  const dustGroup=new THREE.Group();g.add(dustGroup);
+  const dust=atmosphere(dustGroup,false,[[-1.4,.2,-2],[1.4,.2,-2]]);
+  let time=0;
+  function update(dt){
+    time+=dt;
+    moving.begin();flashes.count=0;
+    let id=0;
+    for(const [x,z,h] of lines){
+      for(const u of [-3.6,-1.37,.91,1.64]){
+        const v=-.81;
+        fighter(moving,id++,x+u*Math.cos(h)+v*Math.sin(h),.01,z-u*Math.sin(h)+v*Math.cos(h),h,time,true,0,flash);
+      }
+    }
+    for(const [x,y,z,h] of windows)fighter(moving,id++,x,y,z,h,time,true,0,flash);
+    // Kolumna zwalnia przed barykadą. Przy ponownym wejściu w epokę rusza od początku.
+    const travel=17*(1-Math.exp(-time/16)),h=-.43;
+    for(let j=0;j<2;j++){
+      const x=-20+j*12+travel*Math.sin(h),z=1-j*9+travel*Math.cos(h);
+      tank(moving,x,z,h,travel);
+      if(!reduceMotion&&(time+5*j)%12.7>12.59)flash(x,2.08,z,h,4.52,.62);
+      if(!j){dustGroup.position.set(x,0,z);dustGroup.rotation.y=h;}
+      for(let k=0;k<6;k++){
+        const side=k%2?1:-1,u=side*(2.45+k*.33),v=2.1-k*1.04;
+        fighter(moving,id++,x+u*Math.cos(h)+v*Math.sin(h),.01,z-u*Math.sin(h)+v*Math.cos(h),h,time,false,travel,flash);
+      }
+    }
+    moving.end();flashes.instanceMatrix.needsUpdate=true;
+    smoke(dt);dust(dt);
+  }
+  update(0);
+  const part=formPart({id:'walki-1944',from:1944,to:1953,actors:true,cert:'hip',
+    label:'Walki w sierpniu 1944 (scena umowna, DO SPRAWDZENIA)',anchor:[-23,5,14]},g);
+  g.traverse(o=>{if(o.isMesh&&(o.material.transparent||o===flashes||o.material===paveMat))o.castShadow=false;});
+  part.reset=()=>{time=0;update(0);};
+  CROWDS.push({part,update});
+}
+uprising();
+
+/* odbudowa 1948–1953: Rynek jako plac budowy i skład materiałów; wykop archeologiczny 1952 (Pela 2001) */
+{const g=new THREE.Group(),B=0xa8563b,W=0x8a6a42;
+ for(let k=0;k<6;k++)g.add(box(2.2,1.1,1.2,brickWallMat(B,[1,1]),-14+k*5.6,0,-6));
+ for(let k=0;k<3;k++){for(let j=0;j<5;j++)g.add(box(5,0.25,0.25,W,-8+k*8,j*0.26,6+j%2*0.05));}
+ g.add(box(28,0.06,1.6,0x2b241e,31,0,0));
+ formPart({id:'plac-budowy-1953',from:1953,to:2000,order:2,label:'Plac budowy i skład materiałów; wykop 1952',cert:'src',anchor:[0,4,0]},g);
+ crowd({id:'odbudowa-1953',from:1953,to:2000,pal:'odbud',zone:zone(PLAC),anchor:[-20,3,-20],label:'Robotnicy odbudowy (liczba osób: hipoteza)',
+   make(R,add){const F=[[-14,-33],[14,-33],[-41,-12],[41,12],[-14,33],[14,33]];
+     for(let i=0;i<24;i++){const a=[-14+(i%6)*5.6,-4.6],b=F[i%6];add({mode:'shuttle',x:a[0],z:a[1],a,b:[b[0]+(R()-0.5)*8,b[1]*0.94],sp:1.0+R()*0.4,pause:1+R()*2,carry:true,loadCol:B});}
+     for(let i=0;i<4;i++){const x=20+i*5,z=1.6;add({mode:'stand',x,z,h:Math.PI});}}});}
+
+const floorWood=new THREE.MeshStandardMaterial({map:retex(PLANKS,[5,5]),roughness:0.7});
+const cellarFloor=new THREE.MeshStandardMaterial({color:0x8a8076,map:retex(PAVE.map,[3,3]),roughness:0.95});
+const cellarWall=brickWallMat(0x9b6c56,[6,1.6]);
+/* ---------- Wnętrza ---------- */
+const interior={piwnica:new THREE.Group(),parter:new THREE.Group(),pietro:new THREE.Group()};
+{const g=interior.piwnica,w=cellarWall;
+ g.add(box(2*HX,0.2,2*HZ,cellarFloor,0,-3.2,0));
+ g.add(box(2*HX,3,0.5,w,0,-3,HZ-0.25),box(2*HX,3,0.5,w,0,-3,-HZ+0.25),box(0.5,3,2*HZ,w,HX-0.25,-3,0),box(0.5,3,2*HZ,w,-HX+0.25,-3,0));
+ g.add(box(0.45,3,2*HZ-1,w,-2.4,-3,0));
+ for(let i=0;i<6;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.3,12),mat(0x6b4a2b));b.rotation.z=Math.PI/2;b.position.set(5.6,-2.4,-5+i*1.8);g.add(b);}
+ g.add(box(3.2,0.15,1.1,0x5d4026,1.2,-2.2,-0.5),box(3.2,0.15,1.1,0x5d4026,1.2,-2.2,2.5));
+ for(const x of [-6,-4]){g.add(box(1.6,2.2,0.12,0x2f2f2f,x,-3,-2.2));}
+ interior.piwnica.userData.min=1429;}
+{const g=interior.parter,w=sideMat(0xd8cfbf);
+ g.add(box(2*HX-0.9,0.1,2*HZ-0.9,floorWood,0,0,0));
+ g.add(box(0.3,3.9,2*HZ-0.9,w,-2.2,0,0),box(0.3,3.9,2*HZ-0.9,w,2.2,0,0));
+ g.add(box(5.0,0.12,1.4,0x5d4026,-4.8,0.9,0),box(5.0,0.5,0.4,0x4a3220,-4.8,0,-1.1),box(5.0,0.5,0.4,0x4a3220,-4.8,0,1.1));
+ g.add(box(1.6,1.4,1.2,0x5d4026,4.8,0,-4.5),box(1.6,1.4,1.2,0x5d4026,4.8,0,-2.8),box(0.6,3.2,4,0x6b4a2b,6.6,0,-3));
+ g.add(box(2.6,0.1,1.2,0x5d4026,4.8,0.9,2.4));}
+{const g=interior.pietro,w=sideMat(0xe0d6c4);
+ g.add(box(2*HX-0.9,0.3,2*HZ-0.9,floorWood,0,4.7,0));
+ g.add(box(0.3,4.0,2*HZ-0.9,w,1.4,5,0),box(5.6,4.0,0.3,w,4.3,5,0));
+ g.add(box(6.5,0.15,1.2,0x5d4026,-3.2,5.9,-2.2),box(6.5,0.15,1.2,0x5d4026,-3.2,5.9,2.2),box(1.2,0.15,5.6,0x5d4026,-6.0,5.9,0));
+ g.add(box(2.2,0.12,1.2,0x5d4026,4.4,5.9,-3.2),box(1.6,1.2,1.0,0x3e3a36,4.6,5,3.6),box(1.6,1.2,1.0,0x3e3a36,4.6,5,1.8));}
+Object.values(interior).forEach(g=>{g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);});
+
+/* ---------------- Duch ratusza na współczesnym Rynku ---------------- */
+// Dwa warianty powstają na żądanie. Nie zmieniamy materiałów, macierzy ani stanu PARTS.
+const ghosts=new Map();
+let ghost=null,ghostStart=0;
+const ghostFill=new THREE.MeshBasicMaterial({color:new THREE.Color(0xffdfac).convertSRGBToLinear(),transparent:true,opacity:.29,depthWrite:false,toneMapped:false});
+const ghostEdge=new THREE.LineBasicMaterial({color:new THREE.Color(0xffefd2).convertSRGBToLinear(),transparent:true,opacity:.7,depthWrite:false,toneMapped:false});
+function buildGhost(year){
+  const group=new THREE.Group(),faces=[],edges=[];
+  const point=new THREE.Vector3(),matrix=new THREE.Matrix4();
+  function append(geo,transform,dest){
+    const pos=geo.attributes.position,idx=geo.index;
+    for(let i=0;i<(idx?idx.count:pos.count);i++){
+      point.fromBufferAttribute(pos,idx?idx.getX(i):i).applyMatrix4(transform);
+      dest.push(point.x,point.y,point.z);
+    }
+  }
+  for(const p of PARTS){
+    if(year<p.from||year>=p.to||!/^(r-|t-|kramy$|kramy-dach$)/.test(p.id))continue;
+    if(p.kind==='bricks'){
+      // Tylko lico muru. Boczne ścianki i zaprawa tysięcy cegieł zasłoniłyby Syrenkę.
+      const {height,depth}=p.mesh.geometry.parameters;
+      const tile=new THREE.PlaneGeometry(1,height/.86).translate(0,0,depth/2);
+      const b=p.base;
+      for(let i=0;i<b.length;i+=5){
+        const angle=b[i+4]+(p.id==='r-skarpy'?Math.PI:0);
+        matrix.makeRotationY(angle).scale(point.set(b[i+3]+.03,1,1)).setPosition(b[i],b[i+1],b[i+2]);
+        append(tile,matrix,faces);
+      }
+      tile.dispose();
+    }else{
+      // Współrzędne lokalne zachowują położenie dachu nawet podczas zmiany epoki.
+      const base=p.obj.position.clone();
+      base.y=p.obj.userData.baseY;
+      function collect(obj,world){
+        if(obj.isInstancedMesh){
+          // Nieruchome tralki łączymy z dachem kramów w jednym buforze.
+          for(let i=0;i<obj.count;i++){
+            obj.getMatrixAt(i,matrix);
+            append(obj.geometry,matrix.premultiply(world),faces);
+          }
+        }else if(obj.isMesh){
+          append(obj.geometry,world,faces);
+          if(!p.id.startsWith('r-okna')||obj.geometry.type==='PlaneGeometry'){
+            const outline=new THREE.EdgesGeometry(obj.geometry,28);
+            append(outline,world,edges);outline.dispose();
+          }
+        }
+        for(const child of obj.children){
+          const local=new THREE.Matrix4().compose(child.position,child.quaternion,child.scale);
+          collect(child,local.premultiply(world));
+        }
+      }
+      collect(p.obj,new THREE.Matrix4().compose(base,p.obj.quaternion,p.obj.scale));
+    }
+  }
+  // Pionowe krawędzie wyznaczamy raz dla całego muru, bez siatki spoin.
+  function corners(x,z,hx,hz,h){
+    for(const a of [x-hx,x+hx])for(const b of [z-hz,z+hz])edges.push(a,0,b,a,h,b);
+  }
+  corners(0,0,HX,HZ,9.92);
+  corners(TX,TZ,TWX,TWZ,26);
+  if(year===1781)corners(0,0,KX,KZ,4.4);
+  const geometry=data=>new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(data,3));
+  const shell=new THREE.Mesh(geometry(faces),ghostFill);
+  const lines=new THREE.LineSegments(geometry(edges),ghostEdge);
+  lines.renderOrder=2;
+  group.add(shell,lines);
+  return group;
+}
+
+// Żaryn 1953. Dłuższy bok kramów biegnie wzdłuż X, jak w istniejącym modelu.
+// Pela 2001. W osi północ–południe przyjmujemy środek przedziału 3,6–3,8 m.
+const traces=[
+  {x:0,z:0,w:54.8,d:34.4,anchor:[20,.06,17.2],y:21,
+    title:'Kramy Tylmana, pomiar z 1743 r.',detail:'34,4 × 54,8 m · Żaryn 1953',from:1701},
+  {x:0,z:0,w:2*HX,d:2*HZ,anchor:[HX,.06,HZ],y:34,
+    title:'Ratusz',detail:'ok. 13 × 15 m · Żaryn 1953',from:1429,prob:true},
+  {x:TX,z:TZ,w:5.8,d:3.7,anchor:[TX-2.9,.06,TZ-1.85],y:61,right:true,
+    title:'Fundament wieży, wykop 1999 (Pela 2001)',detail:'5,8 × 3,7 m',from:1429}
+];
+function buildTraces(){
+  const c=mkCanvas(8,64),ctx=c.getContext('2d'),glow=ctx.createLinearGradient(0,0,0,64);
+  for(const [p,a] of [[0,0],[.32,.36],[.4,1],[.6,1],[.68,.36],[1,0]])glow.addColorStop(p,'rgba(255,255,255,'+a+')');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,8,64);
+  const map=new THREE.CanvasTexture(c),strip=new THREE.PlaneGeometry(1,1.05).translate(.5,0,0).rotateX(-Math.PI/2);
+  traces.forEach((t,i)=>{
+    const color=new THREE.Color(t.prob?0xffc457:0x69ffda).convertSRGBToLinear();
+    const material=new THREE.MeshBasicMaterial({map,color,transparent:true,depthWrite:false,toneMapped:false});
+    t.group=new THREE.Group();t.group.visible=false;scene.add(t.group);
+    for(let k=0;k<4;k++){
+      const side=new THREE.Mesh(strip,material);
+      const x=t.x+(k===1||k===2 ? .5 : -.5)*t.w,z=t.z+(k>=2 ? .5 : -.5)*t.d;
+      side.position.set(x,.065,z);
+      side.rotation.y=-k*Math.PI/2;side.renderOrder=3;t.group.add(side);
+    }
+    const el=t.el=document.createElement('div');
+    el.className='trace'+(t.right?' right':'');
+    if(t.prob)el.style.color='var(--c-prob)';
+    el.style.setProperty('--y',t.y+'%');
+    el.style.setProperty('--row',(14+i*5)+'%');
+    el.innerHTML='<i></i><span>'+t.title+'<b>'+t.detail+'</b></span>';
+    el.hidden=true;labelsEl.appendChild(el);
+  });
+}
+function setGhost(year){
+  if(ghost===year)return;
+  if(ghost)scene.remove(ghosts.get(ghost));
+  ghost=year||null;
+  if(ghost){
+    if(!ghosts.has(ghost))ghosts.set(ghost,buildGhost(ghost));
+    if(!traces[0].group)buildTraces();
+    scene.add(ghosts.get(ghost));
+    ghostStart=performance.now();
+  }
+  for(const t of traces)if(t.group){
+    t.group.visible=!!ghost&&ghost>=t.from;
+    t.el.hidden=true;
+  }
+}
+function updateGhost(){
+  const time=(performance.now()-ghostStart)/1000;
+  const pulse=reduceMotion?0:Math.sin(time*.98);
+  ghostFill.opacity=.29+.033*pulse;
+  ghostEdge.opacity=.68+.09*pulse;
+  const progress=reduceMotion?1:THREE.MathUtils.smoothstep(time,.25,3.8);
+  for(const t of traces)if(t.group.visible){
+    const length=progress*2*(t.w+t.d);
+    let start=0;
+    t.group.children.forEach((side,i)=>{
+      const size=i%2?t.d:t.w;
+      side.scale.x=THREE.MathUtils.clamp(length-start,0,size);
+      start+=size;
+    });
+    v3.set(...t.anchor).project(camera);
+    t.el.hidden=progress<.95||camera.position.y<30||Math.abs(v3.x)>1||Math.abs(v3.y)>1||v3.z>1;
+    if(t.el.hidden||innerWidth<=innerHeight)continue;
+    const dx=((1+v3.x)/2-(t.right ? .73 : .30))*innerWidth,dy=((1-v3.y)/2-t.y/100)*innerHeight;
+    const line=t.el.firstChild;
+    line.style.width=Math.hypot(dx,dy)+'px';
+    line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+  }
+}
+
+/* ---------------- Animacja ---------------- */
+let animOn=!reduceMotion, speed=1, now=0, cur=0, level='out';
+/* W pionie karta epoki startuje zwinięta, żeby nie zasłaniała modelu */
+let cardMin=innerHeight>innerWidth;
+const ease=t=>{const n=7.5625,d=2.75;if(t<1/d)return n*t*t;if(t<2/d)return n*(t-=1.5/d)*t+0.75;if(t<2.5/d)return n*(t-=2.25/d)*t+0.9375;return n*(t-=2.625/d)*t+0.984375;};
+function writeBrick(arr,i,x,y,z,l,r,k){
+  const c=Math.cos(r),s=Math.sin(r),o=i*16;
+  arr[o]=c*l*k;arr[o+1]=0;arr[o+2]=-s*l*k;arr[o+3]=0;
+  arr[o+4]=0;arr[o+5]=k;arr[o+6]=0;arr[o+7]=0;
+  arr[o+8]=s*k;arr[o+9]=0;arr[o+10]=c*k;arr[o+11]=0;
+  arr[o+12]=x;arr[o+13]=y;arr[o+14]=z;arr[o+15]=1;
+}
+function finalize(p,show){
+  p.state=show?'shown':'hidden';
+  if(p.kind==='bricks'){const a=p.mesh.instanceMatrix.array,b=p.base;
+    if(show)for(let i=0;i<p.n;i++)writeBrick(a,i,b[i*5],b[i*5+1],b[i*5+2],b[i*5+3],b[i*5+4],1);
+    p.mesh.instanceMatrix.needsUpdate=true;p.mesh.visible=show;}
+  else{p.obj.position.y=p.obj.userData.baseY;p.obj.scale.set(1,1,1);p.obj.visible=show;if(show&&p.reset)p.reset();}
+}
+const DUR_IN=0.8, DUR_OUT=1.0;
+function stepPart(p){
+  const sp=speed, t=(now-p.t0)*sp;
+  if(t<0){ if(p.state==='in'){ if(p.kind==='form')p.obj.visible=false; } return; }
+  if(p.kind==='bricks'){
+    const a=p.mesh.instanceMatrix.array,b=p.base,range=Math.max(0.5,p.maxY-p.minY);let done=true;
+    p.mesh.visible=true;
+    for(let i=0;i<p.n;i++){
+      const o=i*5,y=b[o+1],nr=(y-p.minY)/range,rn=p.rnd[i];
+      if(p.state==='in'){
+        const d=nr*p.spread+rn*0.45, q=(t-d)/DUR_IN;
+        if(q<=0){writeBrick(a,i,0,-999,0,0,0,0);done=false;continue;}
+        if(q>=1){writeBrick(a,i,b[o],y,b[o+2],b[o+3],b[o+4],1);continue;}
+        done=false;const e=ease(q);
+        writeBrick(a,i,b[o]+(rn-0.5)*2*(1-e),y+(26+rn*16)*(1-e),b[o+2]+(rn-0.5)*2*(1-e),b[o+3],b[o+4]+(1-e)*(rn-0.5)*3,1);
+      }else{
+        const d=(1-nr)*p.spread*0.55+rn*0.35, q=(t-d)/DUR_OUT;
+        if(q<=0){writeBrick(a,i,b[o],y,b[o+2],b[o+3],b[o+4],1);done=false;continue;}
+        if(q>=1){writeBrick(a,i,0,-999,0,0,0,0);continue;}
+        done=false;const yy=y*(1-q*q),dr=q*(rn-0.5)*5;
+        writeBrick(a,i,b[o]+dr,Math.max(0.1,yy),b[o+2]+dr*0.7,b[o+3],b[o+4]+q*(rn-0.5)*4,1-q*q*q);
+      }
+    }
+    p.mesh.instanceMatrix.needsUpdate=true;
+    if(done)finalize(p,p.state==='in');
+  }else{
+    const q=Math.min(1,t/(p.state==='in'?1.0:0.9));
+    p.obj.visible=true;
+    if(p.state==='in'){const e=ease(q);p.obj.position.y=p.obj.userData.baseY+30*(1-e);}
+    else{p.obj.position.y=p.obj.userData.baseY-p.h*1.05*q*q;}
+    if(q>=1)finalize(p,p.state==='in');
+  }
+}
+function setEpoch(i,instant=false){
+  if(ghost)setGhost(false);
+  if(EPOCHS[i]?.y!==2026&&streetView&&!fly)streetLens(false);
+  const leavingRuins=EPOCHS[cur]?.y===1944;
+  cur=Math.max(0,Math.min(EPOCHS.length-1,i));const Y=EPOCHS[cur].y;
+  // Wymiana całej nawierzchni i pierzei w jednej klatce zapobiega przenikaniu murów.
+  if(leavingRuins||Y===1944)instant=true;
+  const outs=[],ins=[];
+  PARTS.forEach(p=>{const want=Y>=p.from&&Y<p.to;
+    if(want&&(p.state==='hidden'||p.state==='out'))ins.push(p);
+    else if(!want&&(p.state==='shown'||p.state==='in'))outs.push(p);});
+  // Ludzie i zwierzęta pozostają na bruku również podczas składania murów.
+  for(const list of [outs,ins])for(let n=list.length-1;n>=0;n--){
+    if(list[n].actors)finalize(list.splice(n,1)[0],list===ins);
+  }
+  if(!animOn||instant){outs.forEach(p=>finalize(p,false));ins.forEach(p=>finalize(p,true));PARTS.forEach(p=>{if(p.state==='in'||p.state==='out')finalize(p,Y>=p.from&&Y<p.to);});}
+  else{
+    const gap=outs.length?1.2:0;
+    outs.forEach(p=>{p.state='out';p.t0=now+(p.house?Math.random()*0.8:0)/speed;p.spread=p.house?0:1.6;});
+    ins.forEach(p=>{p.state='in';p.t0=now+(gap+p.order*1.1+(p.house?Math.random()*1.4:0))/speed;p.spread=p.kind==='bricks'?(p.maxY-p.minY>12?3.2:2.0):0;
+      if(p.kind==='form')p.obj.visible=false;});
+  }
+  renderUI();
+}
+
+/* ---------------- UI ---------------- */
+const ticks=$('#ticks');
+EPOCHS.forEach((e,i)=>{const b=document.createElement('button');b.type='button';b.className='tick';b.dataset.i=i;
+  b.innerHTML=`<span class="dot"></span><span class="y">${e.lab}</span><span class="t">${e.t}</span>`;
+  b.addEventListener('click',()=>{stopPlay();setEpoch(i);});ticks.appendChild(b);});
+const CHIP={src:'źródło',prob:'prawdopodobne',hip:'hipoteza'};
+const chip=c=>`<span class="chip ${c}">${CHIP[c]}</span>`;
+function ratuszExists(Y){return Y>=1429&&Y<1817;}
+function renderUI(){
+  const e=EPOCHS[cur];
+  ticks.querySelectorAll('.tick').forEach((b,i)=>{b.classList.toggle('on',i===cur);b.classList.toggle('done',i<cur);b.setAttribute('aria-current',i===cur?'true':'false');});
+  const tk=ticks.querySelectorAll('.tick')[cur];
+  $('#fill').style.width=(tk.offsetLeft+tk.offsetWidth/2)+'px';
+  tk.scrollIntoView({block:'nearest',inline:'center',behavior:reduceMotion?'auto':'smooth'});
+  let html='',title=e.title;
+  if(level!=='out'){
+    const Y=e.y;title=`Wnętrze: ${level==='piwnica'?'piwnica':level==='parter'?'parter':'piętro'}`;
+    if(!ratuszExists(Y))html+=`<p class="note">W tej epoce ratusza nie ma${Y<1429?' (pierwsza wzmianka: 1429)':' (rozebrany w 1817)'}. Wybierz epokę między 1429 a 1794.</p>`;
+    else if(level==='pietro'&&Y===1749)html+=`<p class="note">Piętro spłonęło w 1749 r. Wybierz inną epokę albo zobacz parter.</p>`;
+    html+='<ul>'+ROOMS[level].filter(r=>!r.min||Y>=r.min).map(r=>`<li>${chip(r.c)}<span>${r.n}</span><span class="ref">${r.s}</span></li>`).join('')+'</ul>';
+    html+=`<p class="note">Poza piwnicą układ pomieszczeń jest hipotezą. Potwierdzić go mogą inwentarze i rachunki w księgach miejskich Starej Warszawy (AGAD).</p>`;
+  }else{
+    html+=`<p>${e.text}</p><ul>`+e.items.map(([c,t,s])=>`<li>${chip(c)}<span>${t}</span><span class="ref">${s}</span></li>`).join('')+'</ul>';
+  }
+  html+=`<div class="legend">${chip('src')} potwierdzone ${chip('prob')} analogia ${chip('hip')} decyzja rekonstrukcji</div>`;
+  $('#card').innerHTML=`<div class="cardhead"><div><div class="yr">${e.lab}</div><h2>${title}</h2></div>`+
+    `<button class="fold" type="button" aria-expanded="${!cardMin}">${cardMin?'Pokaż opis':'Zwiń'}</button></div><div class="body">${html}</div>`;
+  $('#card').classList.toggle('min',cardMin);
+  $('#oldTown').hidden=!(e.y>=2000&&level==='out');
+  applyLevel(false);
+}
+function applyLevel(moveCam){
+  const Y=EPOCHS[cur].y, ex=ratuszExists(Y);
+  Object.entries(interior).forEach(([k,g])=>g.visible=(level===k&&ex&&!(k==='pietro'&&Y===1749)));
+  clipPlane.constant= level==='out'?1e4: level==='piwnica'?0.02: level==='parter'?4.1: 9.0;
+  ground.visible=squarePaving.visible=Y!==1944;
+  plug.visible=Y!==1944&&level!=='piwnica';
+  lamp.intensity=level==='out'?(Y===1749?8:0):level==='piwnica'?2.4:1.3;
+  lamp.position.set(level==='piwnica'?1:0,level==='piwnica'?-1.0:level==='parter'?3.2:8.2,0);
+  if(Y===1749&&level==='out')lamp.position.set(0,10,-4);
+  document.querySelectorAll('.lv').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===level?'true':'false'));
+  if(moveCam){ if(level==='out')flyTo(homePos(),HOME.tgt); else {const y=level==='piwnica'?-2:level==='parter'?1:6,k=fitK();flyTo(new THREE.Vector3(16*k,y+22*k,22*k),new THREE.Vector3(0,y,0));} }
+}
+let fly=null,showUI=true,orbit=false,orbitTime=0,filterLabels=null,changeOnFlight=null;
+let streetView=false;
+const normalFov=()=>innerWidth<720||innerHeight>innerWidth?55:42;
+function streetLens(on){
+  streetView=on;
+  controls.maxPolarAngle=on?Math.PI*.78:1.48;
+  camera.fov=on?84:normalFov();
+  camera.updateProjectionMatrix();
+}
+const viewOffset=new THREE.Vector3();
+function flyTo(pos,tgt,duration=2.95,street=false){
+  orbitTime=0;
+  const a=new THREE.Spherical().setFromVector3(viewOffset.subVectors(camera.position,controls.target));
+  const b=new THREE.Spherical().setFromVector3(viewOffset.subVectors(pos,tgt));
+  const angle=b.theta-a.theta;
+  b.theta=a.theta+Math.atan2(Math.sin(angle),Math.cos(angle));
+  const distance=pos.distanceTo(camera.position);
+  // Przy Syrence patrzymy znad bruku aż po zwieńczenie wieży.
+  if(street)controls.maxPolarAngle=Math.PI*.78;
+  fly={a,b,start:controls.target.clone(),end:tgt.clone(),time:performance.now(),
+    street,fov:camera.fov,lift:Math.min(39,distance*.36),duration:reduceMotion?0:duration};
+}
+function finishChange(){
+  if(!changeOnFlight)return;
+  const apply=changeOnFlight;changeOnFlight=null;apply();
+}
+function updateCamera(dt){
+  if(fly){
+    const q=fly.duration?Math.min(1,(performance.now()-fly.time)/(1000*fly.duration)):1;
+    const u=q*q*(3-2*q),{a,b}=fly;
+    if(q>=.45)finishChange();
+    controls.target.lerpVectors(fly.start,fly.end,u);
+    camera.position.setFromSphericalCoords(
+      THREE.MathUtils.lerp(a.radius,b.radius,u),
+      THREE.MathUtils.lerp(a.phi,b.phi,u),
+      THREE.MathUtils.lerp(a.theta,b.theta,u)
+    ).add(controls.target);
+    camera.position.y+=fly.lift*4*u*(1-u);
+    if(fly.street||streetView||fly.fov!==normalFov()){
+      camera.fov=THREE.MathUtils.lerp(fly.fov,fly.street?84:normalFov(),u);
+      camera.updateProjectionMatrix();
+    }
+    if(q>=1){
+      if(fly.street||streetView||controls.maxPolarAngle!==1.48)streetLens(fly.street);
+      fly=null;
+    }
+  }else if(orbit&&!reduceMotion){
+    viewOffset.subVectors(camera.position,controls.target);
+    // Przy straganach ograniczamy obrót, żeby kamera nie wjeżdżała pod daszki.
+    const near=viewOffset.length()<14;
+    const a=near ? .38*(Math.sin((orbitTime+dt)*.08)-Math.sin(orbitTime*.08)):dt*.024;
+    orbitTime+=dt;
+    const x=viewOffset.x,z=viewOffset.z;
+    viewOffset.x=x*Math.cos(a)+z*Math.sin(a);
+    viewOffset.z=z*Math.cos(a)-x*Math.sin(a);
+    camera.position.copy(controls.target).add(viewOffset);
+  }
+}
+document.querySelectorAll('.lv').forEach(b=>b.addEventListener('click',()=>{level=b.dataset.lv;renderUI();applyLevel(true);}));
+$('#prev').onclick=()=>{stopPlay();setEpoch(cur-1);};
+$('#next').onclick=()=>{stopPlay();setEpoch(cur+1);};
+$('#anim').onclick=()=>{animOn=!animOn;$('#anim').setAttribute('aria-pressed',animOn);};
+$('#anim').setAttribute('aria-pressed',animOn);
+$('#speed').oninput=e=>{speed=parseFloat(e.target.value);};
+let labelsOn=true;$('#lblBtn').onclick=()=>{labelsOn=!labelsOn;$('#lblBtn').setAttribute('aria-pressed',labelsOn);};
+/* widok całej Starówki: kamera odsuwa się tak daleko, aby zmieściły się Barbakan, mury, Zamek i Kolumna (w pionie patrzy od zachodu) */
+const OVR_PTS=[[-152,0,16],[-136,8,-124],[-136,8,127],[110,8,127],[40,8,-124],[185,26,-38],[275,26,-38],[275,26,72],[230,58,70],[238,24,140],[151,31,59]];
+function overviewView(){const tgt=new THREE.Vector3(61,0,8),el=0.96,h=camera.aspect>=1?new THREE.Vector2(-0.25,0.97):new THREE.Vector2(-0.97,0.25);h.normalize();
+  const dir=new THREE.Vector3(h.x*Math.cos(el),Math.sin(el),h.y*Math.cos(el)),cam=camera.clone(),v=new THREE.Vector3();let D=200;
+  for(;D<1100;D+=20){cam.position.copy(tgt).addScaledVector(dir,D);cam.lookAt(tgt);cam.updateMatrixWorld();
+    if(OVR_PTS.every(p=>{v.set(p[0],p[1],p[2]).project(cam);return Math.abs(v.x)<0.92&&v.y>-0.8&&v.y<0.72;}))break;}
+  return {pos:tgt.clone().addScaledVector(dir,D),tgt,D};}
+$('#oldTown').onclick=()=>{level='out';userMoved=true;cardMin=true;renderUI();const o=overviewView();controls.maxDistance=Math.max(controls.maxDistance,o.D+10);flyTo(o.pos,o.tgt);};
+$('#resetCam').onclick=()=>{level='out';userMoved=false;renderUI();applyLevel(true);};
+$('#qBtn').onclick=()=>{HIGH=!HIGH;userQ=true;try{localStorage.setItem('ratusz-q',HIGH?'high':'fast');}catch(e){}applyQuality();};
+$('#card').addEventListener('click',e=>{const f=e.target.closest('.fold');if(!f)return;cardMin=!cardMin;
+  $('#card').classList.toggle('min',cardMin);f.textContent=cardMin?'Pokaż opis':'Zwiń';f.setAttribute('aria-expanded',!cardMin);});
+$('#openConcept').onclick=()=>{$('#concept').hidden=false;$('#closeConcept').focus();};
+$('#closeConcept').onclick=()=>{$('#concept').hidden=true;};
+$('#concept').addEventListener('click',e=>{if(e.target.id==='concept')$('#concept').hidden=true;});
+document.addEventListener('keydown',e=>{
+  if(!showUI&&parent!==window){
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&['arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown',' ','home','end','f','n','o','escape'].includes(e.key.toLowerCase())){
+      e.preventDefault();parent.postMessage({ratusz:true,key:e.key},'*');
+    }
+    return;
+  }
+  if(e.key==='Escape')$('#concept').hidden=true;
+  if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){stopPlay();setEpoch(cur+1);}if(e.key==='ArrowLeft'){stopPlay();setEpoch(cur-1);}});
+let playT=null;
+function stopPlay(){if(playT){clearTimeout(playT);playT=null;}$('#play').setAttribute('aria-pressed','false');$('#play').textContent='▶ Odtwórz dzieje';}
+function playStep(){if(cur>=EPOCHS.length-1){stopPlay();return;}setEpoch(cur+1);playT=setTimeout(playStep,(animOn?7000/speed:3500)+1500);}
+$('#play').onclick=()=>{if(playT){stopPlay();return;}$('#play').setAttribute('aria-pressed','true');$('#play').textContent='❚❚ Zatrzymaj';
+  if(cur>=EPOCHS.length-1)setEpoch(0);playT=setTimeout(playStep,animOn?6000/speed:3000);};
+
+/* Etykiety */
+const labelsEl=$('#labels');const tagEls=new Map();
+const STATIC_LABELS=SIDES.map(s=>({label:s.name,anchor:s.lab,c:'src'}));
+function tagFor(key,text,c){let el=tagEls.get(key);if(!el){el=document.createElement('div');el.className='tag';el.innerHTML=`<i style="background:var(--c-${c||'src'})"></i>${text}`;labelsEl.appendChild(el);tagEls.set(key,el);}return el;}
+const v3=new THREE.Vector3();
+function updateLabels(){
+  const W=innerWidth,H=innerHeight;const live=new Set();
+  if(labelsOn){
+    const items=[];
+    if(level==='out'){
+      LABELED.forEach(p=>{if(p.state==='shown')items.push({k:p.id,t:p.label,a:p.anchor,c:p.cert||(/hipoteza/.test(p.label)?'hip':'src')});});
+      if(EPOCHS[cur].y>=1953||EPOCHS[cur].y<1944)STATIC_LABELS.forEach(s=>items.push({k:s.label,t:s.label,a:s.anchor,c:'src'}));
+    }else if(ratuszExists(EPOCHS[cur].y)&&!(level==='pietro'&&EPOCHS[cur].y===1749)){
+      ROOMS[level].filter(r=>!r.min||EPOCHS[cur].y>=r.min).forEach(r=>items.push({k:'room'+r.n,t:r.n,a:r.p,c:r.c}));
+    }
+    items.forEach(it=>{
+      if(filterLabels&&!filterLabels.includes(it.k))return;
+      v3.set(it.a[0],it.a[1],it.a[2]).project(camera);if(v3.z>1)return;
+      const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;if(x<0||x>W||y<0||y>H)return;
+      const el=tagFor(it.k,it.t,it.c);el.style.left=x+'px';el.style.top=y+'px';el.hidden=false;live.add(it.k);});
+  }
+  tagEls.forEach((el,k)=>{if(!live.has(k))el.hidden=true;});
+}
+
+/* Pętla */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.fov=streetView?84:normalFov();
+  if(showUI)camera.clearViewOffset();
+  else camera.setViewOffset(w,h,w>h?-w*.115:0,h*.085,w,h);
+  camera.updateProjectionMatrix();
+  const k=fitK();scene.fog.near=200*k;scene.fog.far=560*k;controls.maxDistance=600*k;
+  if(!userMoved&&level==='out'&&!fly)camera.position.copy(homePos());}
+addEventListener('resize',resize);resize();
+const clock=new THREE.Clock(),shK={e:0,x:0,z:0};scene.add(sun.target);let fpsT=0,fpsN=0;
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=clock.getDelta();now+=Math.min(dt,0.05);
+  // gdy urządzenie nie nadąża (poniżej ok. 26 kl./s), raz przełącz na grafikę szybką
+  if(!userQ&&HIGH&&fpsN>=0&&now>4){fpsT+=dt;fpsN++;if(fpsN>=120){if(fpsT/fpsN>1/26){HIGH=false;applyQuality();}fpsN=-1;}}
+  for(const p of PARTS)if(p.state==='in'||p.state==='out')stepPart(p);
+  if(LIFE.part.obj.visible&&!reduceMotion)LIFE.update(Math.min(dt,0.05));
+  if(!reduceMotion)for(const c of CROWDS)if(c.part.obj.visible)c.update(Math.min(dt,0.05));
+  {const cd=camera.position.distanceTo(controls.target),fk=fitK();const ff=Math.min(1150,Math.max(560*fk,cd*2.4));scene.fog.far=ff;scene.fog.near=Math.min(ff*0.6,Math.max(200*fk,cd*0.75));
+   // cienie: obszar mapy cieni rośnie, gdy kamera się oddala, i podąża za punktem, na który patrzymy
+   const e=Math.min(300,Math.max(82,Math.round((cd-60)*0.9/4)*4)),tx=Math.round(controls.target.x/8)*8,tz=Math.round(controls.target.z/8)*8;
+   if(e!==shK.e||tx!==shK.x||tz!==shK.z){shK.e=e;shK.x=tx;shK.z=tz;const sc=sun.shadow.camera;sc.left=sc.bottom=-e;sc.right=sc.top=e;sc.far=250+e*2;sc.updateProjectionMatrix();
+     sun.target.position.set(tx,0,tz);sun.target.updateMatrixWorld();sun.position.set(tx,0,tz).addScaledVector(SUN_DIR,150+e*0.6);}}
+  updateCamera(Math.min(dt,.1));
+  if(EPOCHS[cur].y===1749&&level==='out'&&!reduceMotion)lamp.intensity=8+Math.sin(11*now)+.65*Math.sin(16*now);
+  controls.update();
+  if(ghost){camera.updateMatrixWorld();updateGhost();}
+  sky.position.copy(camera.position);renderer.render(scene,camera);updateLabels();
+}
+/* Kolory materiałów są zapisane w sRGB, a światło liczone jest liniowo, więc przeliczamy je jeden raz */
+{const done=new WeakSet(),lin=m=>{if(!m||done.has(m)||m.isShaderMaterial)return;done.add(m);if(m.color)m.color.convertSRGBToLinear();};
+ scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(lin);});
+ [sun,hemi,lamp].forEach(l=>{l.color.convertSRGBToLinear();if(l.groundColor)l.groundColor.convertSRGBToLinear();});}
+applyQuality();
+$('#loading').remove();
+setEpoch(0);
+// Samodzielny model zaczyna od budowy ratusza z 1580 r.
+setTimeout(()=>{ if(firstShot && !playT && cur===0) setEpoch(2); },1800);
+loop();
+/* Sterowanie z prezentacji. Nadawcą może być wyłącznie okno nadrzędne.
+   W trybie pokazu zmiana epoki następuje w trakcie łuku kamery. */
+let firstShot=true;
+addEventListener('message',ev=>{
+  const d=ev.data;
+  if(ev.source!==parent||!d||d.ratusz!==true)return;
+  if(d.ui!=null){
+    const changed=showUI!==!!d.ui;
+    showUI=!!d.ui;
+    document.body.classList.toggle('cinema',!showUI);
+    controls.minDistance=showUI?8:3;
+    speed=showUI?Number($('#speed').value):2.55;
+    if(changed)resize();
+  }
+  if(d.orbit!=null)orbit=!!d.orbit;
+  if(d.interactive!=null)controls.enabled=!!d.interactive;
+  if(d.labels!=null){
+    labelsOn=!!d.labels;
+    filterLabels=Array.isArray(d.labels)?d.labels:null;
+  }
+  stopPlay();
+  if(d.epoch==null&&d.ghost==null&&!d.level&&!d.cam&&!d.overview&&!d.card)return;
+  changeOnFlight=null;
+  const year=d.ghost===true?1781:d.ghost;
+  const overlay=(year===1781||year===1429)&&(d.epoch==null||d.epoch===2026);
+  const i=EPOCHS.findIndex(e=>e.y===(overlay?2026:d.epoch));
+  if(ghost&&!overlay&&(d.ghost===false||i>=0||d.overview||d.level))setGhost(false);
+  if(fly?.street&&i>=0&&d.epoch!==2026&&!overlay&&!d.cam){fly=null;streetLens(false);}
+  const apply=()=>{
+    if(d.card)cardMin=d.card==='min';
+    if(['out','pietro','parter','piwnica'].includes(d.level))level=d.level;
+    if(overlay){
+      level='out';
+      if(i!==cur||!ghost)setEpoch(i,true);
+      setGhost(year);
+    }else if(i>=0)setEpoch(i,d.instant===true);
+    else renderUI();
+  };
+  if(d.overview){
+    apply();$('#oldTown').click();
+  }else if(d.cam&&d.tgt){
+    userMoved=true;
+    const target=new THREE.Vector3(...d.tgt),pos=new THREE.Vector3(...d.cam);
+    if(!showUI&&!d.street)pos.sub(target).multiplyScalar(Math.min(1.65,fitK())).add(target);
+    const duration=Number.isFinite(d.duration)?THREE.MathUtils.clamp(d.duration,0,10):2.95;
+    flyTo(pos,target,firstShot&&!showUI?0:duration,!!d.street);
+    if(d.instant&&!firstShot&&i!==cur)changeOnFlight=apply;
+    else apply();
+  }else{
+    apply();
+    if(d.level&&!d.keepCamera)applyLevel(true);
+  }
+  firstShot=false;
+});
+if(parent!==window)parent.postMessage({ratusz:true,ready:true},'*');
+window.__ratusz={setEpoch,PARTS,EPOCHS,camera,controls,get cur(){return cur;}};
+})();
+</script>
+
+</html>
